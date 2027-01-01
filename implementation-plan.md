@@ -23,6 +23,8 @@
 
 ## Understand it in one minute
 
+**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Start with **01A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
+
 Imagine both versions of the report generator are already running in the same application. An operator wants a few people to try v2. A feature flag called `report-v2` answers one question for each request. Should this user get the new generator?
 
 1. **Configure.** An operator starts a 10% release. PostgreSQL stores the new settings as revision 2. Both application instances download a copy in the background.
@@ -54,7 +56,7 @@ Each week reserves **8 hours to build, 4 hours for tests and operations, 1 hour 
 
 ## File map
 
-Paths are relative to this repository. The Maven build, CI workflow, Spring Boot control plane and empty evaluator module are in place. The remaining paths describe planned work. Under each Java module use `src/main/java/dev/delivery/` for production code and `src/test/java/dev/delivery/` for tests in matching packages.
+Paths are relative to this repository. The Maven build, CI workflow, Spring Boot control plane and cohort assignment code are in place. The remaining paths describe planned work. Under each Java module use `src/main/java/dev/delivery/` for production code and `src/test/java/dev/delivery/` for tests in matching packages.
 
 | Path | Responsibility |
 |---|---|
@@ -68,7 +70,7 @@ Paths are relative to this repository. The Maven build, CI workflow, Spring Boot
 
 ## Weekly build and acceptance checklist
 
-The numbered tests below refer to the exact experiments in §17.1. Choose one observable behavior at a time. Write its failing test, confirm the intended failure, implement the smallest change that passes, rerun the module and commit. Use a fake clock for time boundaries and synchronized real PostgreSQL sessions for races. Run `./mvnw -B verify` at every weekly checkpoint. Expand each subsequent subsystem into its own coding plan when its input contracts are working.
+The numbered tests below refer to the exact experiments in §17.1. Choose one observable behavior at a time. Write its failing test, confirm the intended failure, implement the smallest change that passes, rerun the module and commit. Use a fake clock for time boundaries and synchronized real PostgreSQL sessions for races. Run `./mvnw -B verify` at every weekly checkpoint. Use the detailed checklist for each subsystem and revisit its proposed interfaces when the input contracts are working.
 
 ### Week 1 · Stable assignments and saved flags
 
@@ -79,7 +81,7 @@ The numbered tests below refer to the exact experiments in §17.1. Choose one ob
 
 ### Week 2 · Safe operator changes
 
-- [ ] Add `control/CommandService.java`, `control/ControlApi.java`, `control/SnapshotCompiler.java`, `security/ScopeGrants.java` and `V2__command_history.sql` in the control-plane module. Define contracts for GET and PATCH `/control`, POST `/preview` and GET `/audit` under the §8 scope prefix. Implement CREATE, TARGET, ENABLE, DISABLE and ARCHIVE.
+- [ ] Add `control/CommandService.java`, `control/ControlApi.java`, `control/SnapshotCompiler.java`, `security/ScopeGrants.java` and `V2__rollouts_and_history.sql` in the control-plane module. Define contracts for GET and PATCH `/control`, POST `/preview` and GET `/audit` under the §8 scope prefix. Implement CREATE, TARGET, ENABLE, DISABLE and ARCHIVE.
 - [ ] Follow §12.1. Authorize every attempt, lock the environment, check the original receipt before checking the head, and commit the change, snapshot, audit row and receipt together. Preview uses the same evaluator and stores no subject. Enforce §13 roles, body limits and protected environment rules.
 - [ ] **Check AT-01–05, AT-16, AT-23–24.** Assert one winner and one HTTP 412 in a two-writer race, 409 for changed input under the same key, and the original receipt on an exact replay after another edit. Force audit failure and verify no partial state. Recheck stream isolation and publication in week 4.
 
@@ -91,7 +93,7 @@ The numbered tests below refer to the exact experiments in §17.1. Choose one ob
 
 ### Week 4 · First live rollout with manual recovery
 
-- [ ] Add `distribution/RevisionWatcher.java`, `sdk/RevisionStream.java` and `rollout/RolloutCommands.java`. Add the rollout tables and single-live-rollout constraint from §11. Implement START, PAUSE, RESUME, ABORT and emergency DISABLE. A pause keeps serving the same users and suspends measurement. Resume begins a fresh measurement interval called an epoch.
+- [ ] Add `distribution/RevisionWatcher.java`, `sdk/RevisionStream.java` and `rollout/RolloutCommands.java`. Use the rollout table and single-live constraint created before the audit foreign key in task 09. Implement START, PAUSE, RESUME, ABORT and emergency DISABLE. A pause keeps serving the same users and suspends measurement. Resume begins a fresh measurement interval called an epoch.
 - [ ] Serve GET `/stream` with reauthorization. Check committed heads every 500 ms on each replica. Treat SSE as a hint to refetch. Keep independent polling. Expose status, preview, rollout and audit through `scripts/flags` or documented HTTP calls. Require confirmation and a reason for disable.
 - [ ] **Check AT-10–11, AT-15, AT-21–22, AT-33 and finish AT-02, AT-23.** Race 100 identical STARTs. Verify one release and receipt. Skip revisions 3 and 4, apply 5, ignore a late 3. Drop the stream, then all configuration traffic to one client. Verify manual OFF on the connected client and bounded fallback on the isolated client. Recheck terminal states against automatic ticks in week 6.
 
@@ -136,7 +138,7 @@ docker compose down
 
 ## First two hours
 
-The first 45 minutes were budgeted for project setup. Start with the first assignment test in the existing Maven project.
+The first 45 minutes were budgeted for project setup. Tasks 01–03 are complete. The following examples document the initial test cycle.
 
 ### Task 1 · Make the first assignment test pass · 45 min setup + 35 min coding
 

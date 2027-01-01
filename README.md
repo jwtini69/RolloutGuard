@@ -2,7 +2,7 @@
 
 A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
 
-**Current status — starter application.** You can build both Maven modules and check the Spring Boot health endpoint today. The evaluator has JUnit configured but no implementation yet. The flag API, PostgreSQL storage, Java SDK, report application and rollout controller are planned.
+**Current status — starter application.** You can build both Maven modules and check the Spring Boot health endpoint today. The plain Java evaluator computes stable buckets and selects users by rollout percentage. The flag API, PostgreSQL storage, Java SDK, report application and rollout controller are planned.
 
 [Run locally](#run-locally) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
 
@@ -16,6 +16,14 @@ From the repository root, verify the build and run the HTTP smoke test.
 java -version
 ./mvnw -B verify
 ```
+
+The evaluator tests export 10,000 synthetic assignments to `evaluator/target/cohorts.csv`. To compare every row with an independent Python 3 calculation, run the following after verification.
+
+```sh
+python3 scripts/check-cohorts.py evaluator/target/cohorts.csv
+```
+
+Expect 10,000 matches and selection counts of 1,007, 2,526 and 5,045 at 10%, 25% and 50%.
 
 Start the control plane.
 
@@ -200,6 +208,8 @@ See the [request contracts](project-requirements.md#8-management-api-and-request
 
 ## Roadmap
 
+Start with the [step-by-step implementation checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md). Each task has four review points covering the expected behavior, implementation, edge cases and verification.
+
 The [implementation plan](implementation-plan.md#seven-weekly-milestones) budgets seven weeks at 13 hours per week. These are planned milestones.
 
 | Week | Deliverable | How to demonstrate it |
@@ -212,7 +222,7 @@ The [implementation plan](implementation-plan.md#seven-weekly-milestones) budget
 | 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
 | 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
 
-**P0 core work** remains pending. The first task is to [implement stable user assignment](implementation-plan.md#first-two-hours) and test percentage boundaries. The full demo will use local infrastructure and synthetic data.
+**P0 core work** is underway. Stable assignment and percentage checks are complete. Task 04 adds Boolean flag evaluation. The full demo will use local infrastructure and synthetic data.
 
 **P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
 
