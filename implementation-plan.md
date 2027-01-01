@@ -23,7 +23,7 @@
 
 ## Understand it in one minute
 
-**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Start with **01A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
+**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **07A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
 
 Imagine both versions of the report generator are already running in the same application. An operator wants a few people to try v2. A feature flag called `report-v2` answers one question for each request. Should this user get the new generator?
 
@@ -56,7 +56,7 @@ Each week reserves **8 hours to build, 4 hours for tests and operations, 1 hour 
 
 ## File map
 
-Paths are relative to this repository. The Maven build, CI workflow, Spring Boot control plane and cohort assignment code are in place. The remaining paths describe planned work. Under each Java module use `src/main/java/dev/delivery/` for production code and `src/test/java/dev/delivery/` for tests in matching packages.
+Paths are relative to this repository. The Maven build, CI workflow, Spring Boot control plane, evaluator, PostgreSQL bootstrap and internal preview are in place. The remaining paths describe planned work. Under each Java module use `src/main/java/dev/delivery/` for production code and `src/test/java/dev/delivery/` for tests in matching packages.
 
 | Path | Responsibility |
 |---|---|
@@ -74,10 +74,10 @@ The numbered tests below refer to the exact experiments in §17.1. Choose one ob
 
 ### Week 1 · Stable assignments and saved flags
 
-- [ ] **First six hours, §18.** Maven and CI setup is complete (45 min budgeted). Spend 75 min on the bucket tests and function, 60 min on Boolean evaluation and defaults, 90 min on Compose and Flyway, 60 min on a local staging preview and 30 min reviewing the next failing test. Use a synthetic ROLLOUT snapshot for percentage previews. A newly stored OFF flag must return false for both users.
-- [ ] **Remaining seven hours.** Complete `evaluator/Cohort.java` and `evaluator/FlagEvaluator.java` in the evaluator package. Validate inputs per §5, distinguish a real OFF decision from a fallback and compare 10,000 assignments with an independent Python CRC-32 check across JVM restarts.
-- [ ] Create `control-plane/src/main/resources/db/migration/V1__configuration.sql` from §11. Seed revision 0 for acme/research in staging and demo-prod, plus orbit/research in staging. Run bootstrap twice without changing existing history. Exercise create-OFF and staging targeting through scoped service tests before exposing writes.
-- [ ] **Check AT-06, AT-07.** Prove equality at the four golden vectors and stable membership from 10% to 25% to 50%. Begin AT-01 with isolated database fixtures.
+- [x] **First six hours, §18.** Maven and CI setup is complete (45 min budgeted). Spend 75 min on the bucket tests and function, 60 min on Boolean evaluation and defaults, 90 min on Compose and Flyway, 60 min on a local staging preview and 30 min reviewing the next failing test. Use a synthetic ROLLOUT snapshot for percentage previews. A newly stored OFF flag must return false for both users.
+- [x] **Remaining seven hours.** Complete `evaluator/Cohort.java` and `evaluator/FlagEvaluator.java` in the evaluator package. Validate inputs per §5, distinguish a real OFF decision from a fallback and compare 10,000 assignments with an independent Python CRC-32 check across JVM restarts.
+- [x] Create `control-plane/src/main/resources/db/migration/V1__configuration.sql` from §11. Seed revision 0 for acme/research in staging and demo-prod, plus orbit/research in staging. Run bootstrap twice without changing existing history. Exercise create-OFF and staging targeting through scoped service tests before exposing writes.
+- [x] **Check AT-06, AT-07.** Prove equality at the four golden vectors and stable membership from 10% to 25% to 50%. Begin AT-01 with isolated database fixtures.
 
 ### Week 2 · Safe operator changes
 
@@ -138,7 +138,7 @@ docker compose down
 
 ## First two hours
 
-The first 45 minutes were budgeted for project setup. Tasks 01–03 are complete. The following examples document the initial test cycle.
+The first 45 minutes were budgeted for project setup. Tasks 01–06 are complete. The following examples document the initial test cycle.
 
 ### Task 1 · Make the first assignment test pass · 45 min setup + 35 min coding
 
@@ -259,4 +259,4 @@ git add evaluator/src/main/java/dev/delivery/evaluator/Cohort.java evaluator/src
 git commit -m "feat: select stable rollout groups with an exclusive threshold"
 ```
 
-**Next checkpoint:** Feed those decisions into the Boolean evaluator. Show that a missing flag with default false and a valid OFF flag both select v1, while returning different reasons, `FLAG_NOT_FOUND` and `STATIC`.
+**Next checkpoint:** Task 07 introduces authorization for scoped control-plane operations.

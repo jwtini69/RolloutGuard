@@ -2,13 +2,13 @@
 
 A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
 
-**Current status — starter application.** You can build both Maven modules and check the Spring Boot health endpoint today. The plain Java evaluator computes stable buckets and selects users by rollout percentage. The flag API, PostgreSQL storage, Java SDK, report application and rollout controller are planned.
+**Current status — Tasks 01–06.** The plain Java evaluator supports OFF, ON, TARGETED and percentage rollouts. PostgreSQL stores scoped environments, flags and snapshots. Internal tests create and target flags, preview decisions and roll back the fixture writes. Public flag APIs, authenticated access, snapshot publication, the SDK and automated rollouts are planned.
 
 [Run locally](#run-locally) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
 
 ## Run locally
 
-Install JDK 21 or newer. The Maven wrapper downloads Maven and dependencies on first use. The starter needs neither Docker nor a database.
+Install JDK 21 or newer. The Maven wrapper downloads Maven and dependencies on first use. Run Docker for the full suite. Testcontainers starts isolated PostgreSQL 18 instances automatically. To run just the evaluator without Docker, use `./mvnw -B -pl evaluator test`.
 
 From the repository root, verify the build and run the HTTP smoke test.
 
@@ -25,11 +25,21 @@ python3 scripts/check-cohorts.py evaluator/target/cohorts.csv
 
 Expect 10,000 matches and selection counts of 1,007, 2,526 and 5,045 at 10%, 25% and 50%.
 
-Start the control plane.
+After verification, start PostgreSQL with Docker Compose and run the packaged control plane. The following Bash commands generate a local password once in the ignored `.secrets/` directory. Keep this file for the lifetime of the database volume.
 
-```sh
-./mvnw -pl control-plane spring-boot:run
+```bash
+mkdir -p .secrets
+if [ ! -f .secrets/postgres-password ]; then
+  (umask 077 && openssl rand -hex 24 > .secrets/postgres-password)
+fi
+export POSTGRES_PASSWORD="$(cat .secrets/postgres-password)"
+docker compose up -d --wait
+java -jar control-plane/target/control-plane-0.1.0-SNAPSHOT.jar --delivery.bootstrap=true
 ```
+
+Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
+
+To trace a preview, read [FlagRulesTest](control-plane/src/test/java/dev/delivery/controlplane/control/FlagRulesTest.java). Both users initially receive v1. Targeting user-002 in Acme staging selects v2 for that user while Orbit stays on v1. [PreviewService](control-plane/src/main/java/dev/delivery/controlplane/control/PreviewService.java) loads the scoped rule and calls [FlagEvaluator](evaluator/src/main/java/dev/delivery/evaluator/FlagEvaluator.java). The control plane currently exposes health only.
 
 In another terminal, check the health endpoint.
 
@@ -222,7 +232,7 @@ The [implementation plan](implementation-plan.md#seven-weekly-milestones) budget
 | 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
 | 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
 
-**P0 core work** is underway. Stable assignment and percentage checks are complete. Task 04 adds Boolean flag evaluation. The full demo will use local infrastructure and synthetic data.
+**P0 core work** is underway. Week 1 is complete. Task 07 adds authorization for scoped operations. The full demo will use local infrastructure and synthetic data.
 
 **P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
 

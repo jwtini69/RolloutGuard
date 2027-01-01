@@ -22,7 +22,7 @@
 
 ## How to work one chunk at a time
 
-Continue at [**04A**](#04--evaluate-a-boolean-flag). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
+Continue at [**07A**](#07--authorize-scoped-access). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
 
 | Chunk | Finish when |
 | --- | --- |
@@ -31,7 +31,7 @@ Continue at [**04A**](#04--evaluate-a-boolean-flag). Each box is a stopping poin
 | C · Challenge | Add the listed counterexample first, reproduce it, then fix it and rerun both cases. |
 | D · Review | Run the check, inspect the stated evidence and review the diff. Commit just this task once green. |
 
-Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–03 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
+Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–06 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
 
 - Java file paths use these package roots under `<module>/src/main/java/dev/delivery/`. Tests mirror them under `src/test/java/dev/delivery/`. A class name implies a file of the same name with the `.java` suffix.
 - **E** = `evaluator` → `evaluator/`, **C** = `control-plane` → `controlplane/`, **S** = `sdk-java` → `sdk/`, **R** = `demo-reports` → `reports/`, **P** = `provider-openfeature` → `provider/`. Put each named test beside its subject in the mirrored test tree. SQL migrations live in `control-plane/src/main/resources/db/migration/`.
@@ -110,10 +110,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §5.1–5.2 · AT-03, AT-04, AT-06
 
-- [ ] **04A** Compare a missing key and OFF with default false. Assert `FLAG_NOT_FOUND` with no variation versus `STATIC` with control.
-- [ ] **04B** Implement `evaluate(Snapshot, String key, boolean fallback, EvaluationContext) → Decision`. Cover ON, OFF, exact subject or group match, and ROLLOUT via Cohort. Return reason, variation, revision, bucket and rollout metadata together.
-- [ ] **04C** Test both defaults, missing subject, malformed or duplicate groups, 11 context groups and invalid scope separators. Validate §5 lengths and case rules. Never randomize a missing key.
-- [ ] **04D** Preview a synthetic 10% snapshot for users 001 and 002. Only the second gets candidate. Verify no transport or Spring dependencies.
+- [x] **04A** Compare a missing key and OFF with default false. Assert `FLAG_NOT_FOUND` with no variation versus `STATIC` with control.
+- [x] **04B** Implement `evaluate(Snapshot, String key, boolean fallback, EvaluationContext) → Decision`. Cover ON, OFF, exact subject or group match, and ROLLOUT via Cohort. Return reason, variation, revision, bucket and rollout metadata together.
+- [x] **04C** Test both defaults, missing subject, malformed or duplicate groups, 11 context groups and invalid scope separators. Validate §5 lengths and case rules. Never randomize a missing key.
+- [x] **04D** Preview a synthetic 10% snapshot for users 001 and 002. Only the second gets candidate. Verify no transport or Spring dependencies.
 
 ### 05 · Persist isolated environments
 
@@ -123,10 +123,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §3.1, 11 · AT-01, AT-35
 
-- [ ] **05A** Start PostgreSQL in Testcontainers. Expect an empty revision 0 per fixture scope and fail on the missing schema.
-- [ ] **05B** Add JDBC, Flyway, PostgreSQL and test dependencies. Migrate environments, flags and snapshots per §11. Seed acme staging, acme demo-prod and orbit staging transactionally with insert-if-absent. Keep the smoke test runnable with its test database.
-- [ ] **05C** Seed twice around a saved staging edit. Restart against the same volume. Check no changed head, copied flags or duplicate revisions.
-- [ ] **05D** Run `docker compose up -d --wait` with a PostgreSQL health check. Query each scoped head and show distinct histories.
+- [x] **05A** Start PostgreSQL in Testcontainers. Expect an empty revision 0 per fixture scope and fail on the missing schema.
+- [x] **05B** Add JDBC, Flyway, PostgreSQL and test dependencies. Migrate environments, flags and snapshots per §11. Seed acme staging, acme demo-prod and orbit staging transactionally with insert-if-absent. Keep the smoke test runnable with its test database.
+- [x] **05C** Seed twice around a saved staging edit. Restart against the same volume. Check no changed head, copied flags or duplicate revisions.
+- [x] **05D** Run `docker compose up -d --wait` with a PostgreSQL health check. Query each scoped head and show distinct histories.
 
 ### 06 · Save and preview staging rules
 
@@ -136,12 +136,12 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §5, 8.2 · AT-01, AT-03, AT-04
 
-- [ ] **06A** Create report-v2 in a scoped fixture transaction and expect OFF for users 001 and 002 through the shared evaluator.
-- [ ] **06B** Depend on evaluator. Map scoped flag rows to an in-memory snapshot. Apply CREATE and TARGET inside the fixture transaction. Keep public writes disabled until task 09.
-- [ ] **06C** Target user-002 and a group. Reject duplicates, 51 subjects, 11 groups and edits to immutable salt or key. Check orbit still sees its own flags.
-- [ ] **06D** Roll back the fixture transaction. Confirm preview persisted no targeting context. Show the difference between OFF and a synthetic split.
+- [x] **06A** Create report-v2 in a scoped fixture transaction and expect OFF for users 001 and 002 through the shared evaluator.
+- [x] **06B** Depend on evaluator. Map scoped flag rows to an in-memory snapshot. Apply CREATE and TARGET inside the fixture transaction. Keep public writes disabled until task 09.
+- [x] **06C** Target user-002 and a group. Reject duplicates, 51 subjects, 11 groups and edits to immutable salt or key. Check orbit still sees its own flags.
+- [x] **06D** Roll back the fixture transaction. Confirm preview persisted no targeting context. Show the difference between OFF and a synthetic split.
 
-**Week 1 review.** Reproduce a staging assignment after restart and show a stored OFF flag returning false for both users.
+**Week 1 review.** FlagEvaluatorTest covers static, targeted, missing and split decisions. BootstrapTest and a separate Compose restart confirmed that seeding preserves existing history. FlagRulesTest verifies OFF for both users, scoped targeting, read-only preview and fixture rollback. No management routes are exposed yet.
 
 ## Week 2 · Safe operator changes
 
