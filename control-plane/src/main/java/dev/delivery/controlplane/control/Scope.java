@@ -8,4 +8,9 @@ public record Scope(String tenant, String project, String environment) {
         Snapshot.requireKey(project);
         Snapshot.requireKey(environment);
     }
+
+    public boolean isStaging() {
+        return project.equals("research") && environment.equals("staging")
+                && (tenant.equals("acme") || tenant.equals("orbit"));
+    }
 }

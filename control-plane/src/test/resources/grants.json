@@ -1,0 +1,6 @@
+{
+  "stage-test": {"actor":"dev","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"DEVELOPER"}]},
+  "report-test": {"actor":"reports","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"REPORTER"}]},
+  "reader-test": {"actor":"sdk","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"SDK_READER"}]},
+  "operator-test": {"actor":"operator","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"RELEASE_OPERATOR"},{"project":"research","environment":"demo-prod","role":"RELEASE_OPERATOR"}]}
+}

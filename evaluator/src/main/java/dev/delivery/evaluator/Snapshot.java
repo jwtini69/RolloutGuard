@@ -53,15 +53,18 @@ public record Snapshot(String tenant, String project, String environment, long r
         public Rollout {
             Objects.requireNonNull(id);
             Objects.requireNonNull(state);
-            int threshold = switch (stage) {
+            if (epoch < 1 || basisPoints != threshold(stage)) {
+                throw new IllegalArgumentException("Invalid epoch or stage threshold");
+            }
+        }
+
+        public static int threshold(int stage) {
+            return switch (stage) {
                 case 0 -> 1000;
                 case 1 -> 2500;
                 case 2 -> 5000;
                 default -> throw new IllegalArgumentException("Invalid rollout stage");
             };
-            if (epoch < 1 || basisPoints != threshold) {
-                throw new IllegalArgumentException("Invalid epoch or stage threshold");
-            }
         }
     }
 }

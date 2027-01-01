@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "tenant", "project", "environment", "revision", "flags"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "tenant": {"$ref": "#/$defs/key"},
+    "project": {"$ref": "#/$defs/key"},
+    "environment": {"$ref": "#/$defs/key"},
+    "revision": {"type": "integer", "minimum": 0},
+    "flags": {"type": "array", "maxItems": 100, "uniqueItems": true, "items": {"$ref": "#/$defs/flag"}}
+  },
+  "$defs": {
+    "key": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+    "ids": {
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"}
+    },
+    "flag": {
+      "type": "object", "unevaluatedProperties": false,
+      "required": ["key", "salt", "mode"],
+      "properties": {"key": {"$ref": "#/$defs/key"}, "salt": {"$ref": "#/$defs/key"}},
+      "oneOf": [
+        {"properties": {"mode": {"enum": ["ON", "OFF"]}}},
+        {
+          "required": ["subjects", "groups"],
+          "properties": {
+            "mode": {"const": "TARGETED"},
+            "subjects": {"$ref": "#/$defs/ids", "maxItems": 50},
+            "groups": {"$ref": "#/$defs/ids", "maxItems": 10}
+          },
+          "anyOf": [
+            {"properties": {"subjects": {"minItems": 1}}},
+            {"properties": {"groups": {"minItems": 1}}}
+          ]
+        },
+        {
+          "required": ["assignment", "rollout"],
+          "properties": {
+            "mode": {"const": "ROLLOUT"},
+            "assignment": {"const": "crc32-ieee-v1"},
+            "rollout": {"$ref": "#/$defs/rollout"}
+          }
+        }
+      ]
+    },
+    "rollout": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "state", "stage", "epoch", "basisPoints"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"},
+        "state": {"enum": ["RUNNING", "PAUSED"]},
+        "epoch": {"type": "integer", "minimum": 1},
+        "stage": {"type": "integer"},
+        "basisPoints": {"type": "integer"}
+      },
+      "oneOf": [
+        {"properties": {"stage": {"const": 0}, "basisPoints": {"const": 1000}}},
+        {"properties": {"stage": {"const": 1}, "basisPoints": {"const": 2500}}},
+        {"properties": {"stage": {"const": 2}, "basisPoints": {"const": 5000}}}
+      ]
+    }
+  }
+}

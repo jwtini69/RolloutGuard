@@ -23,7 +23,7 @@
 
 ## Understand it in one minute
 
-**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **07A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
+**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **10A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
 
 Imagine both versions of the report generator are already running in the same application. An operator wants a few people to try v2. A feature flag called `report-v2` answers one question for each request. Should this user get the new generator?
 
@@ -80,6 +80,8 @@ The numbered tests below refer to the exact experiments in §17.1. Choose one ob
 - [x] **Check AT-06, AT-07.** Prove equality at the four golden vectors and stable membership from 10% to 25% to 50%. Begin AT-01 with isolated database fixtures.
 
 ### Week 2 · Safe operator changes
+
+Tasks 07–09 are implemented and tested internally. The combined checks below stay open until Task 10 exercises the HTTP contracts.
 
 - [ ] Add `control/CommandService.java`, `control/ControlApi.java`, `control/SnapshotCompiler.java`, `security/ScopeGrants.java` and `V2__rollouts_and_history.sql` in the control-plane module. Define contracts for GET and PATCH `/control`, POST `/preview` and GET `/audit` under the §8 scope prefix. Implement CREATE, TARGET, ENABLE, DISABLE and ARCHIVE.
 - [ ] Follow §12.1. Authorize every attempt, lock the environment, check the original receipt before checking the head, and commit the change, snapshot, audit row and receipt together. Preview uses the same evaluator and stores no subject. Enforce §13 roles, body limits and protected environment rules.
@@ -138,7 +140,7 @@ docker compose down
 
 ## First two hours
 
-The first 45 minutes were budgeted for project setup. Tasks 01–06 are complete. The following examples document the initial test cycle.
+The first 45 minutes were budgeted for project setup. Tasks 01–09 are complete. The following examples document the initial test cycle.
 
 ### Task 1 · Make the first assignment test pass · 45 min setup + 35 min coding
 
@@ -259,4 +261,4 @@ git add evaluator/src/main/java/dev/delivery/evaluator/Cohort.java evaluator/src
 git commit -m "feat: select stable rollout groups with an exclusive threshold"
 ```
 
-**Next checkpoint:** Task 07 introduces authorization for scoped control-plane operations.
+**Next checkpoint:** Task 10 exposes management operations over HTTP.

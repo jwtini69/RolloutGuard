@@ -1,0 +1,37 @@
+openapi: 3.1.0
+info:
+  title: RolloutGuard management
+  version: 0.1.0
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+paths:
+  /v1/projects/{project}/environments/{environment}/control:
+    get:
+      description: Read the authenticated tenant's configuration at the current revision. Handler planned for Task 10.
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string}}
+        - {name: environment, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Flag metadata and active rollout identity, stage and state. Excludes live counters.
+          headers:
+            ETag:
+              required: true
+              schema: {type: string, pattern: '^"rev-[0-9]+"$'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision, flags]
+                properties:
+                  revision: {type: integer, minimum: 0}
+                  flags: {type: array, items: {type: object}}
+                  activeRollout: {type: [object, 'null']}
+        '401': {description: Missing or invalid bearer credential}
+        '403': {description: No read grant for this scope}
+        '404': {description: Environment absent within authorized scope}

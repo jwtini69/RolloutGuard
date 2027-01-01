@@ -2,7 +2,7 @@
 
 A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
 
-**Current status — Tasks 01–06.** The plain Java evaluator supports OFF, ON, TARGETED and percentage rollouts. PostgreSQL stores scoped environments, flags and snapshots. Internal tests create and target flags, preview decisions and roll back the fixture writes. Public flag APIs, authenticated access, snapshot publication, the SDK and automated rollouts are planned.
+**Current status — Tasks 01–09.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and supports internal CREATE, TARGET, ENABLE, DISABLE and ARCHIVE commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. The public management handlers, SDK and rollout automation are planned.
 
 [Run locally](#run-locally) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
 
@@ -37,7 +37,7 @@ docker compose up -d --wait
 java -jar control-plane/target/control-plane-0.1.0-SNAPSHOT.jar --delivery.bootstrap=true
 ```
 
-Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
+Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql) and [V2](control-plane/src/main/resources/db/migration/V2__rollouts_and_history.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
 
 To trace a preview, read [FlagRulesTest](control-plane/src/test/java/dev/delivery/controlplane/control/FlagRulesTest.java). Both users initially receive v1. Targeting user-002 in Acme staging selects v2 for that user while Orbit stays on v1. [PreviewService](control-plane/src/main/java/dev/delivery/controlplane/control/PreviewService.java) loads the scoped rule and calls [FlagEvaluator](evaluator/src/main/java/dev/delivery/evaluator/FlagEvaluator.java). The control plane currently exposes health only.
 
@@ -50,6 +50,16 @@ curl -fsS http://127.0.0.1:8180/actuator/health
 Expect HTTP 200 and a response containing `"status":"UP"`. Stop the application with Ctrl+C. On Windows, use `.\mvnw.cmd` in place of `./mvnw`.
 
 The application binds to loopback on port 8180. The test starts its own server on a random loopback port, so it can run while the application is running. Both require permission to open local sockets.
+
+### Review a configuration change
+
+The [GET control contract](contracts/openapi.yaml) defines the planned route. The security filter already returns 401 for unauthenticated requests and 403 for credentials outside their grants. An authorized GET currently reaches the router and returns 404 until Task 10 adds the handler. Health remains public on loopback.
+
+Local authentication is closed by default. Set `DELIVERY_CREDENTIALS` to the path of a private JSON file under `.secrets/` to enable local credentials. The file maps an opaque token to an actor, tenant and list of project, environment and role grants. See the [synthetic test registry](control-plane/src/test/resources/grants.json) for the shape. Generate unique tokens locally and keep the test tokens out of any running deployment. Removing a credential revokes it on the next authentication.
+
+Follow [CommandServiceTest](control-plane/src/test/java/dev/delivery/controlplane/control/CommandServiceTest.java) for a complete exercise without HTTP. Two different edits against revision 7 yield one revision 8 and one stale rejection. An exact retry by the same actor returns the original receipt even after another edit. An audit failure rolls back the entire transaction.
+
+The [snapshot schema](contracts/snapshot.schema.json) and [staging fixture](contracts/staging.json) describe the UTF-8 output. The compiler sorts flags and targets, omits archived keys and operator metadata, and enforces 100 flags and 256 KiB. PostgreSQL stores the document as JSONB. Use the compiler's canonical ordering when serializing for distribution.
 
 ### Where to start reading
 
@@ -232,7 +242,7 @@ The [implementation plan](implementation-plan.md#seven-weekly-milestones) budget
 | 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
 | 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
 
-**P0 core work** is underway. Week 1 is complete. Task 07 adds authorization for scoped operations. The full demo will use local infrastructure and synthetic data.
+**P0 core work** is underway. Tasks 01–09 are complete. Task 10 adds management HTTP handlers. The full demo will use local infrastructure and synthetic data.
 
 **P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
 

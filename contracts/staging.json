@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "tenant": "acme",
+  "project": "research",
+  "environment": "staging",
+  "revision": 2,
+  "flags": [
+    {
+      "key": "report-v2",
+      "mode": "ROLLOUT",
+      "salt": "cohort-1",
+      "assignment": "crc32-ieee-v1",
+      "rollout": {
+        "id": "9e623368-ce81-4cb5-86c9-783c15400001",
+        "state": "RUNNING",
+        "stage": 0,
+        "epoch": 1,
+        "basisPoints": 1000
+      }
+    }
+  ]
+}

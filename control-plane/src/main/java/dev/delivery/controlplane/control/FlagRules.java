@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Internal mutations only. The caller owns the transaction and publication. */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
-public class FlagRules {
+class FlagRules {
     private final JdbcTemplate db;
     private final JsonMapper json;
 
@@ -40,18 +40,47 @@ public class FlagRules {
 
     public void target(Scope scope, String key, List<String> subjects, List<String> groups) {
         Snapshot.requireKey(key);
-        if (!scope.environment().equals("staging")) {
+        if (!scope.isStaging()) {
             throw new IllegalArgumentException("Targeting is restricted to staging");
         }
         var targets = new Snapshot.Targeted(subjects, groups);
+        String audience = json.writeValueAsString(targets);
         int updated = db.update("""
                 UPDATE flags f SET mode='TARGETED', audience=?::jsonb, changed_at=clock_timestamp()
                 FROM environments e
                 WHERE f.env_id=e.id AND e.tenant_key=? AND e.project_key=? AND e.env_key=?
                   AND f.flag_key=? AND f.mode IN ('OFF', 'TARGETED')
-                """, json.writeValueAsString(targets), scope.tenant(), scope.project(), scope.environment(), key);
+                  AND (f.mode <> 'TARGETED' OR f.audience <> ?::jsonb)
+                """, audience, scope.tenant(), scope.project(), scope.environment(), key, audience);
         if (updated != 1) {
             throw new IllegalStateException("Targeting requires an existing OFF or TARGETED flag");
         }
+    }
+
+    void apply(Scope scope, Command command) {
+        switch (command) {
+            case Command.Create c -> create(scope, c.flagKey(), c.owner(), c.description(), c.salt());
+            case Command.Target t -> target(scope, t.flagKey(), t.subjects(), t.groups());
+            case Command.Enable e -> {
+                if (!scope.isStaging()) throw new IllegalArgumentException("Only staging supports direct enable");
+                transition(scope, e.flagKey(), "ON");
+            }
+            case Command.Disable d -> transition(scope, d.flagKey(), "OFF");
+            case Command.Archive a -> transition(scope, a.flagKey(), "ARCHIVED");
+        }
+    }
+
+    private void transition(Scope scope, String key, String next) {
+        int changed = db.update("""
+                UPDATE flags f SET mode=?, audience='{}', changed_at=clock_timestamp()
+                FROM environments e
+                WHERE f.env_id=e.id AND e.tenant_key=? AND e.project_key=? AND e.env_key=?
+                  AND f.flag_key=? AND CASE ?
+                      WHEN 'ON' THEN f.mode IN ('OFF','TARGETED')
+                      WHEN 'OFF' THEN f.mode IN ('ON','TARGETED')
+                      WHEN 'ARCHIVED' THEN f.mode='OFF'
+                      ELSE false END
+                """, next, scope.tenant(), scope.project(), scope.environment(), key, next);
+        if (changed != 1) throw new IllegalStateException("INVALID_TRANSITION");
     }
 }

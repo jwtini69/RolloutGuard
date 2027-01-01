@@ -22,7 +22,7 @@
 
 ## How to work one chunk at a time
 
-Continue at [**07A**](#07--authorize-scoped-access). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
+Continue at [**10A**](#10--expose-management-http-operations). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
 
 | Chunk | Finish when |
 | --- | --- |
@@ -31,7 +31,7 @@ Continue at [**07A**](#07--authorize-scoped-access). Each box is a stopping poin
 | C · Challenge | Add the listed counterexample first, reproduce it, then fix it and rerun both cases. |
 | D · Review | Run the check, inspect the stated evidence and review the diff. Commit just this task once green. |
 
-Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–06 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
+Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–09 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
 
 - Java file paths use these package roots under `<module>/src/main/java/dev/delivery/`. Tests mirror them under `src/test/java/dev/delivery/`. A class name implies a file of the same name with the `.java` suffix.
 - **E** = `evaluator` → `evaluator/`, **C** = `control-plane` → `controlplane/`, **S** = `sdk-java` → `sdk/`, **R** = `demo-reports` → `reports/`, **P** = `provider-openfeature` → `provider/`. Put each named test beside its subject in the mirrored test tree. SQL migrations live in `control-plane/src/main/resources/db/migration/`.
@@ -153,10 +153,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §8.1, 13 · AT-01, AT-02
 
-- [ ] **07A** Use a staging credential against demo-prod and a reporter against control. Require denial before any lookup. Check anonymous access returns 401.
-- [ ] **07B** Add Spring Security and model the §13 grant matrix. Resolve tenant from authentication. Define the §8 prefix and GET control contract. Protect each route by default and preserve local health.
-- [ ] **07C** Test identical keys across both tenants, tenant overrides, revoked credentials and on-call limits. Preserve operator capacity when reporters saturate ingestion.
-- [ ] **07D** Compare the principal, permitted action and queried environment in each case without logging credentials.
+- [x] **07A** Use a staging credential against demo-prod and a reporter against control. Require denial before any lookup. Check anonymous access returns 401.
+- [x] **07B** Add Spring Security and model the §13 grant matrix. Resolve tenant from authentication. Define the §8 prefix and GET control contract. Protect each route by default and preserve local health.
+- [x] **07C** Test identical keys across both tenants, tenant overrides, revoked credentials and on-call limits. Preserve operator capacity when reporters saturate ingestion.
+- [x] **07D** Compare the principal, permitted action and queried environment in each case without logging credentials.
 
 ### 08 · Compile a complete snapshot
 
@@ -166,10 +166,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §7.1 · AT-04, AT-05
 
-- [ ] **08A** Compile revision 0 with no flags and revision 2 with the §7.1 staging fixture. Assert deterministic bytes despite reversed input order.
-- [ ] **08B** Implement `compile(scope, revision, flags) → UTF-8 snapshot`. Sort deterministically, include schema and evaluation fields and exclude archived flags and operator metadata.
-- [ ] **08C** Reject the 101st live flag and a payload over 256 KiB before publication. Check equality at the limits and no head movement on rejection.
-- [ ] **08D** Validate fixture bytes against the schema. Show that an archived key stays reserved in storage.
+- [x] **08A** Compile revision 0 with no flags and revision 2 with the §7.1 staging fixture. Assert deterministic bytes despite reversed input order.
+- [x] **08B** Implement `compile(scope, revision, flags) → UTF-8 snapshot`. Sort deterministically, include schema and evaluation fields and exclude archived flags and operator metadata.
+- [x] **08C** Reject the 101st live flag and a payload over 256 KiB before publication. Check equality at the limits and no head movement on rejection.
+- [x] **08D** Validate fixture bytes against the schema. Show that an archived key stays reserved in storage.
 
 ### 09 · Commit one operator command
 
@@ -179,10 +179,12 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §8.2, 8.4, 12.1 · AT-03, AT-05, AT-16, AT-23, AT-24
 
-- [ ] **09A** Race two distinct commands from revision 7. Expect one revision 8 and one stale result. Create rollouts and its single-live index first because audit_events references it. Then add audit_events and command_receipts from §11.
-- [ ] **09B** Within one transaction authorize, lock the environment, compare the original receipt, check the expected head, apply rules, compile, persist head, snapshot, audit and receipt. Add staging ENABLE, DISABLE and OFF-only ARCHIVE.
-- [ ] **09C** Replay after another edit. Return the original receipt. Reject changed input or expected revision under the same key. Force audit insertion failure and verify full rollback.
-- [ ] **09D** Prove only one audit event per accepted edit. Check demo-prod rejects ENABLE and TARGET, and archived keys cannot be reused.
+- [x] **09A** Race two distinct commands from revision 7. Expect one revision 8 and one stale result. Create rollouts and its single-live index first because audit_events references it. Then add audit_events and command_receipts from §11.
+- [x] **09B** Within one transaction authorize, lock the environment, compare the original receipt, check the expected head, apply rules, compile, persist head, snapshot, audit and receipt. Add staging ENABLE, DISABLE and OFF-only ARCHIVE.
+- [x] **09C** Replay after another edit. Return the original receipt. Reject changed input or expected revision under the same key. Force audit insertion failure and verify full rollback.
+- [x] **09D** Prove only one audit event per accepted edit. Check demo-prod rejects ENABLE and TARGET, and archived keys cannot be reused.
+
+**Review of 07–09.** ScopeGrantsTest checks credentials, access and ingestion capacity. SnapshotCompilerTest checks schema, ordering and exact size limits. CommandServiceTest checks committed history, contention, replay, archival and rollback. The management HTTP response codes for commands still need Task 10.
 
 ### 10 · Expose management HTTP operations
 
