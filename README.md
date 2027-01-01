@@ -1,0 +1,219 @@
+# Progressive Delivery
+
+A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
+
+**Current status — starter application.** You can build both Maven modules and check the Spring Boot health endpoint today. The evaluator has JUnit configured but no implementation yet. The flag API, PostgreSQL storage, Java SDK, report application and rollout controller are planned.
+
+[Run locally](#run-locally) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
+
+## Run locally
+
+Install JDK 21 or newer. The Maven wrapper downloads Maven and dependencies on first use. The starter needs neither Docker nor a database.
+
+From the repository root, verify the build and run the HTTP smoke test.
+
+```sh
+java -version
+./mvnw -B verify
+```
+
+Start the control plane.
+
+```sh
+./mvnw -pl control-plane spring-boot:run
+```
+
+In another terminal, check the health endpoint.
+
+```sh
+curl -fsS http://127.0.0.1:8180/actuator/health
+```
+
+Expect HTTP 200 and a response containing `"status":"UP"`. Stop the application with Ctrl+C. On Windows, use `.\mvnw.cmd` in place of `./mvnw`.
+
+The application binds to loopback on port 8180. The test starts its own server on a random loopback port, so it can run while the application is running. Both require permission to open local sockets.
+
+### Where to start reading
+
+| File | What it does today |
+| --- | --- |
+| [Parent POM](pom.xml) | Sets Java 21 and Spring Boot 4.2.1 and builds both modules. |
+| [ControlPlaneApplication.java](control-plane/src/main/java/dev/delivery/controlplane/ControlPlaneApplication.java) | Starts the Spring MVC application with Actuator. |
+| [application.properties](control-plane/src/main/resources/application.properties) | Sets the address, port and exposed health endpoint. |
+| [ControlPlaneApplicationTests.java](control-plane/src/test/java/dev/delivery/controlplane/ControlPlaneApplicationTests.java) | Sends a real HTTP request and checks the status code and response body. |
+| [Evaluator POM](evaluator/pom.xml) | Configures a plain Java module with JUnit Jupiter. |
+| [CI workflow](.github/workflows/verify.yml) | Runs Maven verification on Java 21 for pushes and pull requests. |
+
+## Planned architecture
+
+Everything below describes the target system. The full-stack commands in the [requirements](project-requirements.md) will become usable as the modules are implemented.
+
+Deployment puts both generators in the report application. A release changes which users can reach v2. The operator can therefore change exposure without rebuilding the application.
+
+```mermaid
+flowchart LR
+    Operator --> Management
+    subgraph Control["Spring Boot control plane"]
+        Management[Management API]
+        Distribution[Snapshot and stream]
+        Receiver[Observation receiver]
+        Controller[Rollout controller]
+    end
+    Management -->|Commit changes| DB[(PostgreSQL)]
+    DB -->|Committed revisions| Distribution
+    subgraph App["Report application, two instances"]
+        SDK[Java SDK and local evaluator]
+        Handler[Report handler]
+        Handler -->|Evaluate once| SDK
+        SDK -->|Decision| Handler
+    end
+    Distribution -->|Background refresh| SDK
+    User -->|POST /demo/reports| Handler
+    Handler -->|Async outcome| Receiver
+    Receiver -->|Eligible observations| DB
+    DB -->|Closed windows| Controller
+    Controller -->|Decision and revision| DB
+```
+
+- **Control plane** authenticates operators, validates changes, publishes configurations and records an audit trail. The controller runs inside this application.
+- **PostgreSQL** stores flags, immutable configurations, command receipts, observations and rollout decisions. The plan uses JDBC and Flyway for persistence and migrations.
+- **Java SDK** refreshes configuration in the background. Its plain Java evaluator makes each decision in memory without HTTP, SQL or disk access. Spring and JDBC stay out of both modules.
+- **Report application** runs the chosen generator and records one outcome with its duration. A bounded queue keeps reporting off the request path. Dropped observations must be visible because selective loss can hide failures.
+
+## Follow one rollout
+
+### 1. Create a flag and start a release
+
+An operator creates `report-v2` for tenant `acme`, project `research`, environment `staging`. These three identifiers define the **scope**. The same flag key in another environment or tenant has independent settings and permissions.
+
+| Flag mode | Behavior with a fresh configuration |
+| --- | --- |
+| `OFF` | Use v1. This is the initial and rollback state. |
+| `TARGETED` | Use v2 for matching subjects or groups. Staging only. |
+| `ROLLOUT` | Use v2 for subjects below the current threshold. |
+| `ON` | Use v2 for everyone. Direct enable is restricted to staging. |
+| `ARCHIVED` | Omit the flag from future snapshots and reserve its key. Only OFF flags can be archived. |
+
+The environment starts empty at revision 0. Creating the OFF flag publishes revision 1. Starting rollout `R1` from OFF publishes revision 2 at 10%. Only one rollout can be live in an environment, including a paused rollout.
+
+### 2. Decide which generator handles a request
+
+The planned demo accepts `POST /demo/reports` with a synthetic subject and fixture.
+
+```json
+{"subject":"user-002","fixtureId":"cloud-01"}
+```
+
+The SDK reads one immutable snapshot. For a percentage rollout, it joins six validated fields in this exact order and encodes them as UTF-8 without a trailing newline.
+
+```text
+tenant|project|environment|flagKey|salt|targetingKey
+acme|research|staging|report-v2|cohort-1|user-002
+```
+
+The evaluator computes `CRC32(input) % 10000`. For this input the checksum is 3,507,038,376 and the bucket is **546**. At 10%, the threshold is 1,000. Since 546 is below 1,000, both application instances choose v2 given the same fresh configuration.
+
+| Staging subject | Bucket | 10% | 25% | 50% | After OFF |
+| --- | ---: | --- | --- | --- | --- |
+| user-001 | 8,376 | v1 | v1 | v1 | v1 |
+| user-002 | 546 | v2 | v2 | v2 | v1 |
+| user-003 | 2,180 | v1 | v2 | v2 | v1 |
+| user-004 | 6,199 | v1 | v1 | v1 | v1 |
+
+The comparison is strict. Bucket 999 qualifies at 10% and bucket 1,000 does not. Changing the percentage moves the threshold while each subject keeps the same bucket. The percentage describes the share of buckets. Frequent users can skew the share of requests.
+
+### 3. Keep the decision with the outcome
+
+The planned application makes one decision at request entry. The selection logic looks like this.
+
+```java
+var decision = client.booleanDetails("report-v2", false, context);
+var result = decision.value() ? reports.v2(input) : reports.v1(input);
+```
+
+The handler also times execution and reports success, failure or timeout for an eligible rollout decision. If the configuration changes mid-request, the handler finishes with its original generator and labels the outcome with the original decision.
+
+| Identifier | What it tracks | Example |
+| --- | --- | --- |
+| Revision | Complete environment configuration | An unrelated flag edit increases the revision. |
+| Rollout ID | One release attempt | A fresh attempt after rollback gets a new ID. |
+| Stage | Current exposure level | Stage 0 is 10%, stage 1 is 25%, stage 2 is 50%. |
+| Epoch | Period of comparable measurements | Advancing or resuming starts a new epoch, even if the percentage stays the same on resume. |
+| Window | One 30-second interval within an epoch | Window 0 follows the warm-up. |
+
+A valid outcome from an earlier revision can still count if the rollout and epoch match. An outcome from before a pause cannot influence the resumed rollout. A fallback to v1 due to stale configuration never counts as a measured control decision.
+
+## How the controller decides
+
+The `guard-v1` policy compares v1 (**control**) with v2 (**candidate**) at 10%, 25% and 50%. Each epoch begins with five seconds of warm-up. PostgreSQL receipt time places eligible outcomes into consecutive 30-second windows. A receipt exactly at the end of one window belongs to the next.
+
+The controller evaluates closed windows in order. The first two checks take precedence over regression checks.
+
+| Check | Window classification |
+| --- | --- |
+| Either group has fewer than 50 requests | Inconclusive |
+| Control error rate is at least 5% or control p95 is at least 1,000 ms | Inconclusive |
+| Candidate error rate exceeds control by at least 5 percentage points | Regression |
+| Candidate p95 is at least 1.5 times control p95 **and** at least 100 ms slower | Regression |
+| No condition above applies | Healthy |
+
+Error rate includes failures and timeouts. The 95th percentile (p95) uses all durations, including timeouts, sorted from fastest to slowest at one-based rank `ceil(0.95 × count)`.
+
+| Consecutive windows in the same epoch | Action |
+| --- | --- |
+| Two healthy | Advance one stage. After 50%, publish ON and complete at 100%. |
+| Two regressions | Publish a higher revision with the affected flag OFF. |
+| Three inconclusive | Pause at the current percentage for investigation. |
+| Shorter streak | Hold. Warn on the first regression. |
+
+A different classification resets the streak. A pause holds exposure steady. Emergency disable switches the flag OFF.
+
+**Example failure.** With 100 requests per group, one control failure and six candidate failures give a five-percentage-point increase. That meets the regression threshold exactly. A second consecutive regression triggers rollback. From the beginning of a faulty stage, the earliest normal rollback takes 65 seconds plus scheduling and propagation. A healthy rollout through all three stages takes at least 195 seconds.
+
+At 100% there is no control group. Comparative monitoring ends, so operators must monitor overall application health and retain a manual disable path.
+
+## Configuration and recovery
+
+- **Missed updates.** Server-sent events (SSE) announce committed revisions. The SDK fetches a complete snapshot with a conditional HTTP request and revalidates every 15 seconds with up to one second of jitter. It can jump from revision 2 to 5 and ignore a late hint for revision 3.
+- **Disconnected application.** A verified snapshot remains usable until its age reaches 60 seconds. A disconnected instance can therefore serve v2 for nearly a minute after rollback. At expiry the demo falls back to v1. Cold starts also use v1 until the first successful fetch. An explicit 401 or 403 revokes access immediately.
+- **Concurrent operators.** Changes use an expected revision and an idempotency key. A stale edit receives HTTP 412. Retrying an identical accepted command returns its receipt.
+- **Competing controllers.** Each replica locks and rechecks the environment and rollout in PostgreSQL. A unique key on rollout ID, epoch and window number permits one committed decision. The decision, configuration change and audit record commit together.
+- **Delayed evidence.** Duplicate observation IDs cannot inflate counts. If the oldest undecided window is already 30 seconds past its end, the controller pauses for review.
+
+## Planned HTTP interface
+
+The control plane uses the base path `/v1/projects/{project}/environments/{environment}`. Credentials determine the tenant. The SDK reader and outcome reporter use separate credentials. The report application owns `POST /demo/reports` independently.
+
+| Method and relative path | Purpose |
+| --- | --- |
+| `GET /control` | Read flag settings, active rollout state and revision ETag. |
+| `PATCH /control` | Submit a flag or rollout command with a reason. |
+| `POST /preview` | Check a subject's assignment without changing state. |
+| `GET /snapshot` | Fetch or revalidate the SDK configuration. |
+| `GET /stream` | Subscribe to revision hints. |
+| `POST /observations` | Report one completed request. |
+| `GET /rollouts/{id}` | Inspect a release attempt and its transitions. |
+| `GET /rollouts/{id}/windows` | Review the evidence behind decisions. |
+| `GET /audit` | Inspect operator and controller actions. |
+
+See the [request contracts](project-requirements.md#8-management-api-and-request-contracts) and [access rules](project-requirements.md#13-access-control-and-operational-safety) for command fields, permissions and error handling.
+
+## Roadmap
+
+The [implementation plan](implementation-plan.md#seven-weekly-milestones) budgets seven weeks at 13 hours per week. These are planned milestones.
+
+| Week | Deliverable | How to demonstrate it |
+| --- | --- | --- |
+| 1 | Stable assignments and stored flags | Reproduce the same decisions after restart. |
+| 2 | Safe operator changes | Race two edits and retry a lost response. |
+| 3 | Java SDK and report application | Switch generators and demonstrate fallback during isolation. |
+| 4 | Manual rollout | Verify two instances agree and recover from missed updates. |
+| 5 | Outcome comparison | Replay measurements and explain each classification. |
+| 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
+| 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
+
+**P0 core work** remains pending. The first task is to [implement stable user assignment](implementation-plan.md#first-two-hours) and test percentage boundaries. The full demo will use local infrastructure and synthetic data.
+
+**P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
+
+For the complete acceptance criteria, see [tests and benchmarks](project-requirements.md#17-acceptance-tests-and-benchmarks) and the [release checklist](project-requirements.md#19-release-checklist-and-demonstration).
