@@ -23,7 +23,7 @@ import static dev.delivery.controlplane.security.ScopeGrants.*;
 import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "delivery.credentials=src/test/resources/grants.json")
+        properties = {"delivery.bootstrap=true", "delivery.credentials=src/test/resources/grants.json"})
 @Import(PostgresTestConfiguration.class)
 class ScopeGrantsTest {
     @LocalServerPort int port;
@@ -46,8 +46,7 @@ class ScopeGrantsTest {
         assertThat(get("staging/control", "report-test")).isEqualTo(403);
         assertThat(get("demo-prod/stream", "reader-test")).isEqualTo(403);
         assertThat(get("staging/control?tenant=orbit", "stage-test")).isEqualTo(403);
-        // Task 10 will replace the authorized request's missing handler with GET control.
-        assertThat(get("staging/control", "stage-test")).isEqualTo(404);
+        assertThat(get("staging/control", "stage-test")).isEqualTo(200);
     }
 
     @Test

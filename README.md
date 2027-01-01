@@ -2,7 +2,7 @@
 
 A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
 
-**Current status — Tasks 01–09.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and supports internal CREATE, TARGET, ENABLE, DISABLE and ARCHIVE commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. The public management handlers, SDK and rollout automation are planned.
+**Current status — Tasks 01–11.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and exposes HTTP endpoints for CREATE, TARGET, ENABLE, DISABLE and ARCHIVE commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. Operators can preview decisions and inspect audit history. SDK readers can download or revalidate snapshots. The Java SDK and rollout automation are planned.
 
 [Run locally](#run-locally) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
 
@@ -33,13 +33,23 @@ if [ ! -f .secrets/postgres-password ]; then
   (umask 077 && openssl rand -hex 24 > .secrets/postgres-password)
 fi
 export POSTGRES_PASSWORD="$(cat .secrets/postgres-password)"
+export DELIVERY_CREDENTIALS="$PWD/.secrets/local-http.json"
+if [ ! -e "$DELIVERY_CREDENTIALS" ]; then
+  (umask 077 && cat > "$DELIVERY_CREDENTIALS" <<EOF
+{
+  "$(openssl rand -hex 24)": {"actor":"operator","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"DEVELOPER"}]},
+  "$(openssl rand -hex 24)": {"actor":"sdk","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"SDK_READER"}]}
+}
+EOF
+  )
+fi
 docker compose up -d --wait
 java -jar control-plane/target/control-plane-0.1.0-SNAPSHOT.jar --delivery.bootstrap=true
 ```
 
-Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql) and [V2](control-plane/src/main/resources/db/migration/V2__rollouts_and_history.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
+Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql), [V2](control-plane/src/main/resources/db/migration/V2__rollouts_and_history.sql) and [V2.1](control-plane/src/main/resources/db/migration/V2_1__snapshot_wire_payload.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
 
-To trace a preview, read [FlagRulesTest](control-plane/src/test/java/dev/delivery/controlplane/control/FlagRulesTest.java). Both users initially receive v1. Targeting user-002 in Acme staging selects v2 for that user while Orbit stays on v1. [PreviewService](control-plane/src/main/java/dev/delivery/controlplane/control/PreviewService.java) loads the scoped rule and calls [FlagEvaluator](evaluator/src/main/java/dev/delivery/evaluator/FlagEvaluator.java). The control plane currently exposes health only.
+To trace a preview, read [ControlApiTest](control-plane/src/test/java/dev/delivery/controlplane/control/ControlApiTest.java). Both users initially receive v1. Targeting user-002 in Acme staging selects v2 for that user while Orbit stays on v1. [PreviewService](control-plane/src/main/java/dev/delivery/controlplane/control/PreviewService.java) loads the committed snapshot and calls [FlagEvaluator](evaluator/src/main/java/dev/delivery/evaluator/FlagEvaluator.java).
 
 In another terminal, check the health endpoint.
 
@@ -47,19 +57,41 @@ In another terminal, check the health endpoint.
 curl -fsS http://127.0.0.1:8180/actuator/health
 ```
 
-Expect HTTP 200 and a response containing `"status":"UP"`. Stop the application with Ctrl+C. On Windows, use `.\mvnw.cmd` in place of `./mvnw`.
+Expect HTTP 200 and a response containing `"status":"UP"`. Keep the app running for the examples below and stop it with Ctrl+C afterwards. On Windows, use `.\mvnw.cmd` in place of `./mvnw`.
 
 The application binds to loopback on port 8180. The test starts its own server on a random loopback port, so it can run while the application is running. Both require permission to open local sockets.
 
 ### Review a configuration change
 
-The [GET control contract](contracts/openapi.yaml) defines the planned route. The security filter already returns 401 for unauthenticated requests and 403 for credentials outside their grants. An authorized GET currently reaches the router and returns 404 until Task 10 adds the handler. Health remains public on loopback.
+Use a second Bash terminal at the repository root with Python 3 and curl installed. The examples use the [HTTP contract](contracts/openapi.yaml) and assume a fresh staging environment at revision 0. On an existing database, inspect the current ETag and choose a new flag and command key for a new edit.
+
+```bash
+base=http://127.0.0.1:8180/v1/projects/research/environments/staging
+token_for() {
+  python3 -c 'import json,sys
+with open(".secrets/local-http.json") as f:
+    print(next(k for k,v in json.load(f).items() if v["actor"] == sys.argv[1]))' "$1"
+}
+operator="Authorization: Bearer $(token_for operator)"
+reader="Authorization: Bearer $(token_for sdk)"
+curl -i -H "$operator" "$base/control"
+curl -i -X PATCH -H "$operator" -H 'Content-Type: application/json' \
+  -H 'If-Match: "rev-0"' -H 'Idempotency-Key: create-report-001' \
+  -d '{"op":"CREATE","flagKey":"report-v2","owner":"team","description":"Reports","salt":"cohort-1","reason":"Prepare staging"}' "$base/control"
+curl -i -H "$operator" -H 'Content-Type: application/json' \
+  -d '{"flagKey":"report-v2","targetingKey":"user-002","groups":[],"defaultValue":false}' "$base/preview"
+curl -i -H "$operator" "$base/audit?flagKey=report-v2&limit=25"
+curl -i -H "$reader" "$base/snapshot"
+curl -i -H "$reader" -H 'If-None-Match: "cfg-1"' "$base/snapshot"
+```
+
+Expect an OFF decision with reason `STATIC`, one audit event, then a snapshot with ETag `"cfg-1"` and a bodyless 304. Use the control ETag `"rev-N"` to guard writes and the snapshot ETag `"cfg-N"` to revalidate cached configuration. Requests without authentication return 401. Out-of-scope credentials return 403. Health stays public on loopback.
 
 Local authentication is closed by default. Set `DELIVERY_CREDENTIALS` to the path of a private JSON file under `.secrets/` to enable local credentials. The file maps an opaque token to an actor, tenant and list of project, environment and role grants. See the [synthetic test registry](control-plane/src/test/resources/grants.json) for the shape. Generate unique tokens locally and keep the test tokens out of any running deployment. Removing a credential revokes it on the next authentication.
 
 Follow [CommandServiceTest](control-plane/src/test/java/dev/delivery/controlplane/control/CommandServiceTest.java) for a complete exercise without HTTP. Two different edits against revision 7 yield one revision 8 and one stale rejection. An exact retry by the same actor returns the original receipt even after another edit. An audit failure rolls back the entire transaction.
 
-The [snapshot schema](contracts/snapshot.schema.json) and [staging fixture](contracts/staging.json) describe the UTF-8 output. The compiler sorts flags and targets, omits archived keys and operator metadata, and enforces 100 flags and 256 KiB. PostgreSQL stores the document as JSONB. Use the compiler's canonical ordering when serializing for distribution.
+The [snapshot schema](contracts/snapshot.schema.json) and [staging fixture](contracts/staging.json) describe the UTF-8 output. The compiler sorts flags and targets, omits archived keys and operator metadata, and enforces 100 flags and 256 KiB. PostgreSQL stores the document as JSONB. V2.1 also preserves the exact compiler output for new publications. Older JSONB snapshots are serialized in canonical order when read.
 
 ### Where to start reading
 
@@ -208,20 +240,20 @@ At 100% there is no control group. Comparative monitoring ends, so operators mus
 - **Competing controllers.** Each replica locks and rechecks the environment and rollout in PostgreSQL. A unique key on rollout ID, epoch and window number permits one committed decision. The decision, configuration change and audit record commit together.
 - **Delayed evidence.** Duplicate observation IDs cannot inflate counts. If the oldest undecided window is already 30 seconds past its end, the controller pauses for review.
 
-## Planned HTTP interface
+## HTTP interface
 
 The control plane uses the base path `/v1/projects/{project}/environments/{environment}`. Credentials determine the tenant. The SDK reader and outcome reporter use separate credentials. The report application owns `POST /demo/reports` independently.
 
 | Method and relative path | Purpose |
 | --- | --- |
 | `GET /control` | Read flag settings, active rollout state and revision ETag. |
-| `PATCH /control` | Submit a flag or rollout command with a reason. |
+| `PATCH /control` | Submit CREATE, TARGET, ENABLE, DISABLE or ARCHIVE with a reason. Rollout commands are planned. |
 | `POST /preview` | Check a subject's assignment without changing state. |
 | `GET /snapshot` | Fetch or revalidate the SDK configuration. |
-| `GET /stream` | Subscribe to revision hints. |
-| `POST /observations` | Report one completed request. |
-| `GET /rollouts/{id}` | Inspect a release attempt and its transitions. |
-| `GET /rollouts/{id}/windows` | Review the evidence behind decisions. |
+| `GET /stream` | **Planned.** Subscribe to revision hints. |
+| `POST /observations` | **Planned.** Report one completed request. |
+| `GET /rollouts/{id}` | **Planned.** Inspect a release attempt and its transitions. |
+| `GET /rollouts/{id}/windows` | **Planned.** Review the evidence behind decisions. |
 | `GET /audit` | Inspect operator and controller actions. |
 
 See the [request contracts](project-requirements.md#8-management-api-and-request-contracts) and [access rules](project-requirements.md#13-access-control-and-operational-safety) for command fields, permissions and error handling.
@@ -242,7 +274,7 @@ The [implementation plan](implementation-plan.md#seven-weekly-milestones) budget
 | 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
 | 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
 
-**P0 core work** is underway. Tasks 01–09 are complete. Task 10 adds management HTTP handlers. The full demo will use local infrastructure and synthetic data.
+**P0 core work** is underway. Tasks 01–11 are complete. Task 12 adds background snapshot synchronization. The full demo will use local infrastructure and synthetic data.
 
 **P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
 

@@ -8,14 +8,14 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class PreviewService {
-    private final FlagStore store;
+    private final PublishedSnapshots store;
 
-    PreviewService(FlagStore store) {
+    PreviewService(PublishedSnapshots store) {
         this.store = store;
     }
 
     public Decision evaluate(Scope scope, String key, boolean fallback, EvaluationContext context) {
         Snapshot.requireKey(key);
-        return FlagEvaluator.evaluate(store.load(scope), key, fallback, context);
+        return FlagEvaluator.evaluate(store.decode(scope, store.current(scope)), key, fallback, context);
     }
 }

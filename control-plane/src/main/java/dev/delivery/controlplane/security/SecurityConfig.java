@@ -1,6 +1,10 @@
 package dev.delivery.controlplane.security;
 
 import dev.delivery.controlplane.control.Scope;
+import dev.delivery.controlplane.control.ApiErrors;
+import dev.delivery.controlplane.security.ScopeGrants.Action;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import jakarta.servlet.DispatcherType;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,7 +29,29 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
-    private static final String ROOT = "/v1/projects/{project}/environments/{environment}";
+    private static final String ROOT = Scope.PATH;
+
+    private AuthorizationManager<RequestAuthorizationContext> scoped(Action... actions) {
+        return (auth, ctx) -> {
+            var actor = ScopeGrants.from(auth.get());
+            var path = ctx.getVariables();
+            var request = ctx.getRequest();
+            try {
+                var scope = new Scope(actor.tenant(), path.get("project"), path.get("environment"));
+                if (request.getParameter("tenant") == null && request.getHeader("X-Tenant") == null) {
+                    for (var action : actions) {
+                        if (actor.allows(scope, action)) {
+                            request.setAttribute("scope", scope);
+                            return new AuthorizationDecision(true);
+                        }
+                    }
+                }
+            } catch (IllegalArgumentException invalidScope) {
+                return new AuthorizationDecision(false);
+            }
+            return new AuthorizationDecision(false);
+        };
+    }
 
     @Bean
     OpaqueTokenIntrospector credentials(@Value("${delivery.credentials:}") String file, JsonMapper json) {
@@ -49,25 +75,23 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, OpaqueTokenIntrospector credentials) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, OpaqueTokenIntrospector credentials, JsonMapper json) throws Exception {
         return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable()) // Bearer credentials only, no cookie authentication.
                 .addFilterBefore(new ObservationLimit(8), BearerTokenAuthenticationFilter.class)
-                .oauth2ResourceServer(o -> o.opaqueToken(t -> t.introspector(credentials)))
+                .oauth2ResourceServer(o -> o.opaqueToken(t -> t.introspector(credentials))
+                        .authenticationEntryPoint((req, res, ex) -> ApiErrors.unauthorized(res, json)))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((req, res, ex) -> ApiErrors.unauthorized(res, json))
+                        .accessDeniedHandler((req, res, ex) -> ApiErrors.forbidden(res, json)))
                 .authorizeHttpRequests(routes -> routes
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, ROOT + "/control").access((auth, ctx) -> {
-                            var actor = ScopeGrants.from(auth.get());
-                            var path = ctx.getVariables();
-                            try {
-                                var scope = new Scope(actor.tenant(), path.get("project"), path.get("environment"));
-                                return new AuthorizationDecision(ctx.getRequest().getParameter("tenant") == null
-                                        && actor.allows(scope, ScopeGrants.Action.READ));
-                            } catch (IllegalArgumentException invalidScope) {
-                                return new AuthorizationDecision(false);
-                            }
-                        })
+                        .requestMatchers(HttpMethod.GET, ROOT + "/control", ROOT + "/audit").access(scoped(Action.READ))
+                        .requestMatchers(HttpMethod.POST, ROOT + "/preview").access(scoped(Action.READ))
+                        .requestMatchers(HttpMethod.PATCH, ROOT + "/control")
+                            .access(scoped(Action.CREATE, Action.DISABLE))
+                        .requestMatchers(HttpMethod.GET, ROOT + "/snapshot").access(scoped(Action.SNAPSHOT))
                         .anyRequest().denyAll())
                 .build();
     }

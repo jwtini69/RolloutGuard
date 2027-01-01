@@ -22,7 +22,7 @@
 
 ## How to work one chunk at a time
 
-Continue at [**10A**](#10--expose-management-http-operations). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
+Continue at [**12A**](#12--refresh-a-verified-snapshot). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
 
 | Chunk | Finish when |
 | --- | --- |
@@ -31,7 +31,7 @@ Continue at [**10A**](#10--expose-management-http-operations). Each box is a sto
 | C · Challenge | Add the listed counterexample first, reproduce it, then fix it and rerun both cases. |
 | D · Review | Run the check, inspect the stated evidence and review the diff. Commit just this task once green. |
 
-Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–09 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
+Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–11 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
 
 - Java file paths use these package roots under `<module>/src/main/java/dev/delivery/`. Tests mirror them under `src/test/java/dev/delivery/`. A class name implies a file of the same name with the `.java` suffix.
 - **E** = `evaluator` → `evaluator/`, **C** = `control-plane` → `controlplane/`, **S** = `sdk-java` → `sdk/`, **R** = `demo-reports` → `reports/`, **P** = `provider-openfeature` → `provider/`. Put each named test beside its subject in the mirrored test tree. SQL migrations live in `control-plane/src/main/resources/db/migration/`.
@@ -184,7 +184,7 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 - [x] **09C** Replay after another edit. Return the original receipt. Reject changed input or expected revision under the same key. Force audit insertion failure and verify full rollback.
 - [x] **09D** Prove only one audit event per accepted edit. Check demo-prod rejects ENABLE and TARGET, and archived keys cannot be reused.
 
-**Review of 07–09.** ScopeGrantsTest checks credentials, access and ingestion capacity. SnapshotCompilerTest checks schema, ordering and exact size limits. CommandServiceTest checks committed history, contention, replay, archival and rollback. The management HTTP response codes for commands still need Task 10.
+**Review of 07–09.** ScopeGrantsTest checks credentials, access and ingestion capacity. SnapshotCompilerTest checks schema, ordering and exact size limits. CommandServiceTest checks committed history, contention, replay, archival and rollback. ControlApiTest covers the corresponding management HTTP responses.
 
 ### 10 · Expose management HTTP operations
 
@@ -194,10 +194,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §8, 13 · AT-01, AT-02, AT-03, AT-04, AT-05, AT-16, AT-23, AT-24
 
-- [ ] **10A** Exercise GET and PATCH `/control`, POST `/preview` and GET `/audit` with the §8.3 exchange. Assert a strong `"rev-N"` ETag and scoped receipt.
-- [ ] **10B** Wire CommandService and PreviewService. Require a strong If-Match, idempotency key and reason. Map §8.4 errors and bind audit cursors to scope, order and filters.
-- [ ] **10C** Test missing precondition 428, stale 412, conflicting reuse 409, malformed JSON 400 and over 16 KiB 413. Reject duplicate fields and cross-tenant cursors.
-- [ ] **10D** Replay the original PATCH after a later edit. Inspect unchanged current head, original receipt, redacted audit and zero writes from preview.
+- [x] **10A** Exercise GET and PATCH `/control`, POST `/preview` and GET `/audit` with the §8.3 exchange. Assert a strong `"rev-N"` ETag and scoped receipt.
+- [x] **10B** Wire CommandService and PreviewService. Require a strong If-Match, idempotency key and reason. Map §8.4 errors and bind audit cursors to scope, order and filters.
+- [x] **10C** Test missing precondition 428, stale 412, conflicting reuse 409, malformed JSON 400 and over 16 KiB 413. Reject duplicate fields and cross-tenant cursors.
+- [x] **10D** Replay the original PATCH after a later edit. Inspect unchanged current head, original receipt, redacted audit and zero writes from preview.
 
 **Week 2 review.** Race two edits, recover a lost receipt after a later edit and show the corresponding audit history.
 
@@ -211,10 +211,12 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §7.1–7.2 · AT-02, AT-11, AT-12
 
-- [ ] **11A** Fetch GET `/snapshot` with an SDK reader. Expect 200, scoped revision 2, `ETag: "cfg-2"` and `Cache-Control: private, no-cache`.
-- [ ] **11B** Read the authoritative committed head. Return 304 only for a matching If-None-Match after authorization. Reuse compiled snapshot bytes.
-- [ ] **11C** Change the head on another replica. An old validator now gets 200. Deny a reporter and a reader from another environment.
-- [ ] **11D** Show the three responses 200 → 304 → 200. Explain why management and snapshot validators differ.
+- [x] **11A** Fetch GET `/snapshot` with an SDK reader. Expect 200, scoped revision 2, `ETag: "cfg-2"` and `Cache-Control: private, no-cache`.
+- [x] **11B** Read the authoritative committed head. Return 304 only for a matching If-None-Match after authorization. Reuse compiled snapshot bytes.
+- [x] **11C** Change the head on another replica. An old validator now gets 200. Deny a reporter and a reader from another environment.
+- [x] **11D** Show the three responses 200 → 304 → 200. Explain why management and snapshot validators differ.
+
+**Review of 10–11.** Two packaged control planes shared PostgreSQL. An edit through the first changed the second's response from 304 to 200 with a new configuration ETag. A rejected stale edit kept the old ETag. Both returned identical bytes for the same revision. The control ETag protects writes while the configuration ETag avoids downloading the same snapshot twice.
 
 ### 12 · Refresh a verified snapshot
 

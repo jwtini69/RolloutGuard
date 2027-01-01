@@ -3,6 +3,8 @@ package dev.delivery.controlplane.control;
 import dev.delivery.evaluator.Snapshot;
 
 public record Scope(String tenant, String project, String environment) {
+    public static final String PATH = "/v1/projects/{project}/environments/{environment}";
+
     public Scope {
         Snapshot.requireKey(tenant);
         Snapshot.requireKey(project);

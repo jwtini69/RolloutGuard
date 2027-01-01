@@ -34,7 +34,7 @@ class FlagRules {
                 ON CONFLICT (env_id, flag_key) DO NOTHING
                 """, key, owner, description, salt, scope.tenant(), scope.project(), scope.environment());
         if (inserted != 1) {
-            throw new IllegalStateException("Unknown environment or reserved flag key");
+            throw new CommandService.Conflict("INVALID_TRANSITION");
         }
     }
 
@@ -53,7 +53,7 @@ class FlagRules {
                   AND (f.mode <> 'TARGETED' OR f.audience <> ?::jsonb)
                 """, audience, scope.tenant(), scope.project(), scope.environment(), key, audience);
         if (updated != 1) {
-            throw new IllegalStateException("Targeting requires an existing OFF or TARGETED flag");
+            throw new CommandService.Conflict("INVALID_TRANSITION");
         }
     }
 
@@ -81,6 +81,6 @@ class FlagRules {
                       WHEN 'ARCHIVED' THEN f.mode='OFF'
                       ELSE false END
                 """, next, scope.tenant(), scope.project(), scope.environment(), key, next);
-        if (changed != 1) throw new IllegalStateException("INVALID_TRANSITION");
+        if (changed != 1) throw new CommandService.Conflict("INVALID_TRANSITION");
     }
 }

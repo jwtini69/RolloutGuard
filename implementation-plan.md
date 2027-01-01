@@ -23,7 +23,7 @@
 
 ## Understand it in one minute
 
-**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **10A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
+**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **12A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
 
 Imagine both versions of the report generator are already running in the same application. An operator wants a few people to try v2. A feature flag called `report-v2` answers one question for each request. Should this user get the new generator?
 
@@ -81,15 +81,16 @@ The numbered tests below refer to the exact experiments in §17.1. Choose one ob
 
 ### Week 2 · Safe operator changes
 
-Tasks 07–09 are implemented and tested internally. The combined checks below stay open until Task 10 exercises the HTTP contracts.
+Tasks 07–10 are complete. Stream authorization and commit visibility over SSE remain part of week 4.
 
-- [ ] Add `control/CommandService.java`, `control/ControlApi.java`, `control/SnapshotCompiler.java`, `security/ScopeGrants.java` and `V2__rollouts_and_history.sql` in the control-plane module. Define contracts for GET and PATCH `/control`, POST `/preview` and GET `/audit` under the §8 scope prefix. Implement CREATE, TARGET, ENABLE, DISABLE and ARCHIVE.
-- [ ] Follow §12.1. Authorize every attempt, lock the environment, check the original receipt before checking the head, and commit the change, snapshot, audit row and receipt together. Preview uses the same evaluator and stores no subject. Enforce §13 roles, body limits and protected environment rules.
-- [ ] **Check AT-01–05, AT-16, AT-23–24.** Assert one winner and one HTTP 412 in a two-writer race, 409 for changed input under the same key, and the original receipt on an exact replay after another edit. Force audit failure and verify no partial state. Recheck stream isolation and publication in week 4.
+- [x] Add `control/CommandService.java`, `control/ControlApi.java`, `control/SnapshotCompiler.java`, `security/ScopeGrants.java` and `V2__rollouts_and_history.sql` in the control-plane module. Define contracts for GET and PATCH `/control`, POST `/preview` and GET `/audit` under the §8 scope prefix. Implement CREATE, TARGET, ENABLE, DISABLE and ARCHIVE.
+- [x] Follow §12.1. Authorize every attempt, lock the environment, check the original receipt before checking the head, and commit the change, snapshot, audit row and receipt together. Preview uses the same evaluator and stores no subject. Enforce §13 roles, body limits and protected environment rules.
+- [x] **Check AT-01–05, AT-16, AT-23–24.** Assert one winner and one HTTP 412 in a two-writer race, 409 for changed input under the same key, and the original receipt on an exact replay after another edit. Force audit failure and verify no partial state. Recheck stream isolation and publication in week 4.
 
 ### Week 3 · Two report generators and the Java client
 
-- [ ] Implement GET `/snapshot` in `distribution/SnapshotApi.java` and the §6 client in `sdk/FlagClient.java` and `sdk/SnapshotSync.java`. Use an atomic snapshot with verification time measured from request start. Validate the entire 200 response or renew only on an exact 304. Poll every 15 seconds with up to one second of jitter. Limit refresh to one request at a time.
+- [x] Implement GET `/snapshot` in `distribution/SnapshotApi.java` and verify conditional reads across two replicas.
+- [ ] Implement the §6 client in `sdk/FlagClient.java` and `sdk/SnapshotSync.java`. Use an atomic snapshot with verification time measured from request start. Validate the entire 200 response or renew only on an exact 304. Poll every 15 seconds with up to one second of jitter. Limit refresh to one request at a time.
 - [ ] Add `reports/ReportApi.java` and `reports/Generators.java`. Route `POST /demo/reports` once via `client.booleanDetails("report-v2", false, context)`. Check both versions return the same required facts for `cloud-01`. Reject unknown fixtures. Expose faults only in a deliberate local demo profile.
 - [ ] **Check AT-08–09, AT-12–14 and native AT-33.** Verify 100,000 local decisions with zero evaluation I/O, atomic reads during swaps, cold start, malformed responses, revocation, late completion after close and the 59,999/60,000 ms boundary. A valid 304 renews freshness. A failed fetch does not.
 
@@ -140,7 +141,7 @@ docker compose down
 
 ## First two hours
 
-The first 45 minutes were budgeted for project setup. Tasks 01–09 are complete. The following examples document the initial test cycle.
+The first 45 minutes were budgeted for project setup. Tasks 01–11 are complete. The following examples document the initial test cycle.
 
 ### Task 1 · Make the first assignment test pass · 45 min setup + 35 min coding
 
@@ -261,4 +262,4 @@ git add evaluator/src/main/java/dev/delivery/evaluator/Cohort.java evaluator/src
 git commit -m "feat: select stable rollout groups with an exclusive threshold"
 ```
 
-**Next checkpoint:** Task 10 exposes management operations over HTTP.
+**Next checkpoint:** Task 12 refreshes and validates snapshots inside the Java SDK.

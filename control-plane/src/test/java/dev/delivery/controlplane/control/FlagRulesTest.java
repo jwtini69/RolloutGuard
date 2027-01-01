@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import dev.delivery.controlplane.PostgresTestConfiguration;
 import dev.delivery.evaluator.Decision;
+import dev.delivery.evaluator.FlagEvaluator;
 import dev.delivery.evaluator.EvaluationContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ class FlagRulesTest {
     private static final String KEY = "report-v2";
     @Autowired FlagRules rules;
     @Autowired PreviewService preview;
+    @Autowired FlagStore drafts;
     @Autowired JdbcTemplate db;
 
     private void create(Scope scope) {
@@ -32,7 +34,7 @@ class FlagRulesTest {
     }
 
     private Decision evaluate(Scope scope, String user, String... groups) {
-        return preview.evaluate(scope, KEY, false, new EvaluationContext(user, List.of(groups)));
+        return FlagEvaluator.evaluate(drafts.load(scope), KEY, false, new EvaluationContext(user, List.of(groups)));
     }
 
     @Test
@@ -44,6 +46,8 @@ class FlagRulesTest {
             assertThat(evaluate(ACME, user).value()).isFalse();
         }
         rules.target(ACME, KEY, List.of("user-002"), List.of("qa"));
+        assertThat(preview.evaluate(ACME, KEY, false, new EvaluationContext("user-002", List.of())).reason())
+                .isEqualTo(Decision.Reason.FLAG_NOT_FOUND);
         var before = db.queryForList("SELECT * FROM flags ORDER BY env_id");
         assertThat(evaluate(ACME, "user-002").value()).isTrue();
         assertThat(evaluate(ACME, "preview-only", "qa").value()).isTrue();
