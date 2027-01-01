@@ -2,9 +2,9 @@
 
 A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
 
-**Current status — Tasks 01–11.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and exposes HTTP endpoints for CREATE, TARGET, ENABLE, DISABLE and ARCHIVE commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. Operators can preview decisions and inspect audit history. SDK readers can download or revalidate snapshots. The Java SDK and rollout automation are planned.
+**Current status — Tasks 01–13.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and exposes HTTP endpoints for CREATE, TARGET, ENABLE, DISABLE and ARCHIVE commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. Operators can preview decisions and inspect audit history. The Java SDK polls for verified snapshots and evaluates flags locally. The demo report application and rollout automation are planned.
 
-[Run locally](#run-locally) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
+[Run locally](#run-locally) · [Java SDK](#java-sdk) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
 
 ## Run locally
 
@@ -93,11 +93,63 @@ Follow [CommandServiceTest](control-plane/src/test/java/dev/delivery/controlplan
 
 The [snapshot schema](contracts/snapshot.schema.json) and [staging fixture](contracts/staging.json) describe the UTF-8 output. The compiler sorts flags and targets, omits archived keys and operator metadata, and enforces 100 flags and 256 KiB. PostgreSQL stores the document as JSONB. V2.1 also preserves the exact compiler output for new publications. Older JSONB snapshots are serialized in canonical order when read.
 
+## Java SDK
+
+Use one [FlagClient](sdk-java/src/main/java/dev/delivery/sdk/FlagClient.java) per environment and share it across requests. The client accepts the base URL, the expected scope and a supplier of the raw SDK reader token. Use loopback for the local demo and HTTPS for remote endpoints.
+
+Run the evaluator and SDK tests without Docker. The SDK tests use local HTTP sockets and JDK Flight Recorder.
+
+```sh
+./mvnw -B -pl sdk-java -am test
+```
+
+To use the SDK in a separate Maven project, run `./mvnw -B -pl sdk-java -am install` from this repository and add the dependency `dev.delivery:sdk-java:0.1.0-SNAPSHOT`. In the terminal with the local credentials above, run `export ROLLOUTGUARD_TOKEN="$(token_for sdk)"` before starting the consumer.
+
+```java
+import dev.delivery.evaluator.EvaluationContext;
+import dev.delivery.sdk.FlagClient;
+import dev.delivery.sdk.Scope;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+
+class Example {
+    public static void main(String[] args) throws InterruptedException {
+        var staging = new Scope("acme", "research", "staging");
+        try (var client = new FlagClient(URI.create("http://127.0.0.1:8180"), staging,
+                () -> System.getenv("ROLLOUTGUARD_TOKEN"))) {
+            client.start();
+            if (!client.awaitReady(Duration.ofSeconds(5))) {
+                System.out.println(client.status());
+            }
+            var user = new EvaluationContext("user-002", List.of());
+            var decision = client.booleanDetails("report-v2", false, user);
+            System.out.println(decision.value() + " " + decision.reason());
+        }
+    }
+}
+```
+
+With the OFF flag created above, expect `false STATIC`. In a long-running application, start once, optionally wait during startup, and close at shutdown. Call `booleanValue` for a Boolean or `booleanDetails` for the reason, revision, variation and optional bucket and rollout. Evaluation reads a single immutable in-memory configuration. No local disk cache survives a restart.
+
+[SnapshotSync](sdk-java/src/main/java/dev/delivery/sdk/SnapshotSync.java) polls every 15 seconds with up to one second of jitter. A matching 304 renews verification from request start. Failed refreshes retry with jitter and a ten-second backoff cap. Streaming updates are planned for Task 18.
+
+| Client status | Decision behavior |
+| --- | --- |
+| NOT_READY | Immediately use the supplied default until the first valid fetch. |
+| FRESH | Evaluate the verified snapshot. |
+| DEGRADED | Refresh failed. Continue evaluating the last verified snapshot while younger than 60 seconds. |
+| STALE | Use the default at age 60 seconds or older. A successful refresh restores evaluation. |
+| REVOKED | A 401 or 403 clears the snapshot. Start a new client with a valid credential. |
+| CLOSED | Use the default. Calling close again is safe. |
+
+Fallback decisions have no variation or measurement eligibility. Revision `-1` means no snapshot is retained. Status reports a monotonic verification timestamp in nanoseconds, meaningful only within the same process. See the [live integration test](control-plane/src/test/java/dev/delivery/controlplane/SdkIntegrationTest.java) for creation, targeting, revalidation and revocation.
+
 ### Where to start reading
 
 | File | What it does today |
 | --- | --- |
-| [Parent POM](pom.xml) | Sets Java 21 and Spring Boot 4.2.1 and builds both modules. |
+| [Parent POM](pom.xml) | Sets Java 21 and Spring Boot 4.2.1 and builds all three modules. |
 | [ControlPlaneApplication.java](control-plane/src/main/java/dev/delivery/controlplane/ControlPlaneApplication.java) | Starts the Spring MVC application with Actuator. |
 | [application.properties](control-plane/src/main/resources/application.properties) | Sets the address, port and exposed health endpoint. |
 | [ControlPlaneApplicationTests.java](control-plane/src/test/java/dev/delivery/controlplane/ControlPlaneApplicationTests.java) | Sends a real HTTP request and checks the status code and response body. |
@@ -274,7 +326,7 @@ The [implementation plan](implementation-plan.md#seven-weekly-milestones) budget
 | 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
 | 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
 
-**P0 core work** is underway. Tasks 01–11 are complete. Task 12 adds background snapshot synchronization. The full demo will use local infrastructure and synthetic data.
+**P0 core work** is underway. Tasks 01–13 are complete. Task 14 integrates the SDK into the demo report application. The full demo will use local infrastructure and synthetic data.
 
 **P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
 

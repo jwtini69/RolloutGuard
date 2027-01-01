@@ -19,6 +19,7 @@
 
     <modules>
         <module>evaluator</module>
+        <module>sdk-java</module>
         <module>control-plane</module>
     </modules>
 

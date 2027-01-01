@@ -23,7 +23,7 @@
 
 ## Understand it in one minute
 
-**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **12A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
+**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **14A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
 
 Imagine both versions of the report generator are already running in the same application. An operator wants a few people to try v2. A feature flag called `report-v2` answers one question for each request. Should this user get the new generator?
 
@@ -56,7 +56,7 @@ Each week reserves **8 hours to build, 4 hours for tests and operations, 1 hour 
 
 ## File map
 
-Paths are relative to this repository. The Maven build, CI workflow, Spring Boot control plane, evaluator, PostgreSQL bootstrap and internal preview are in place. The remaining paths describe planned work. Under each Java module use `src/main/java/dev/delivery/` for production code and `src/test/java/dev/delivery/` for tests in matching packages.
+Paths are relative to this repository. The Maven build, CI workflow, Spring Boot control plane, evaluator, PostgreSQL bootstrap, HTTP management and Java SDK are in place. The remaining paths describe planned work. Under each Java module use `src/main/java/dev/delivery/` for production code and `src/test/java/dev/delivery/` for tests in matching packages.
 
 | Path | Responsibility |
 |---|---|
@@ -90,9 +90,9 @@ Tasks 07–10 are complete. Stream authorization and commit visibility over SSE 
 ### Week 3 · Two report generators and the Java client
 
 - [x] Implement GET `/snapshot` in `distribution/SnapshotApi.java` and verify conditional reads across two replicas.
-- [ ] Implement the §6 client in `sdk/FlagClient.java` and `sdk/SnapshotSync.java`. Use an atomic snapshot with verification time measured from request start. Validate the entire 200 response or renew only on an exact 304. Poll every 15 seconds with up to one second of jitter. Limit refresh to one request at a time.
-- [ ] Add `reports/ReportApi.java` and `reports/Generators.java`. Route `POST /demo/reports` once via `client.booleanDetails("report-v2", false, context)`. Check both versions return the same required facts for `cloud-01`. Reject unknown fixtures. Expose faults only in a deliberate local demo profile.
-- [ ] **Check AT-08–09, AT-12–14 and native AT-33.** Verify 100,000 local decisions with zero evaluation I/O, atomic reads during swaps, cold start, malformed responses, revocation, late completion after close and the 59,999/60,000 ms boundary. A valid 304 renews freshness. A failed fetch does not.
+- [x] Implement the §6 client in `sdk/FlagClient.java` and `sdk/SnapshotSync.java`. Use an atomic snapshot with verification time measured from request start. Validate the entire 200 response or renew only on an exact 304. Poll every 15 seconds with up to one second of jitter. Limit refresh to one request at a time.
+- [ ] Add `reports/ReportApi.java` and `reports/Generators.java`. Route `POST /demo/reports` once via `client.booleanDetails("report-v2", false, context)`. Check both versions return the same required facts for `cloud-01`. Reject unknown fixtures. Expose faults only in a deliberate local demo profile. Verify native AT-33 across both instances.
+- [x] **Check AT-08–09 and AT-12–14.** Verify 100,000 local decisions with zero evaluation I/O, atomic reads during swaps, cold start, malformed responses, revocation, late completion after close and the 59,999/60,000 ms boundary. A valid 304 renews freshness. A failed fetch does not.
 
 ### Week 4 · First live rollout with manual recovery
 
@@ -141,7 +141,7 @@ docker compose down
 
 ## First two hours
 
-The first 45 minutes were budgeted for project setup. Tasks 01–11 are complete. The following examples document the initial test cycle.
+The first 45 minutes were budgeted for project setup. Tasks 01–13 are complete. The following examples document the initial test cycle.
 
 ### Task 1 · Make the first assignment test pass · 45 min setup + 35 min coding
 
@@ -262,4 +262,4 @@ git add evaluator/src/main/java/dev/delivery/evaluator/Cohort.java evaluator/src
 git commit -m "feat: select stable rollout groups with an exclusive threshold"
 ```
 
-**Next checkpoint:** Task 12 refreshes and validates snapshots inside the Java SDK.
+**Next checkpoint:** Task 14 integrates the Java SDK into the report application.

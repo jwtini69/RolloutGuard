@@ -22,7 +22,7 @@
 
 ## How to work one chunk at a time
 
-Continue at [**12A**](#12--refresh-a-verified-snapshot). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
+Continue at [**14A**](#14--serve-both-report-versions). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
 
 | Chunk | Finish when |
 | --- | --- |
@@ -31,7 +31,7 @@ Continue at [**12A**](#12--refresh-a-verified-snapshot). Each box is a stopping 
 | C · Challenge | Add the listed counterexample first, reproduce it, then fix it and rerun both cases. |
 | D · Review | Run the check, inspect the stated evidence and review the diff. Commit just this task once green. |
 
-Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–11 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
+Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–13 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
 
 - Java file paths use these package roots under `<module>/src/main/java/dev/delivery/`. Tests mirror them under `src/test/java/dev/delivery/`. A class name implies a file of the same name with the `.java` suffix.
 - **E** = `evaluator` → `evaluator/`, **C** = `control-plane` → `controlplane/`, **S** = `sdk-java` → `sdk/`, **R** = `demo-reports` → `reports/`, **P** = `provider-openfeature` → `provider/`. Put each named test beside its subject in the mirrored test tree. SQL migrations live in `control-plane/src/main/resources/db/migration/`.
@@ -226,10 +226,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §6.2, 7 · AT-12, AT-13, AT-14
 
-- [ ] **12A** Use a fake monotonic clock and scripted HTTP responses. Verify a failed refresh cannot extend a cached snapshot beyond 59,999 ms.
-- [ ] **12B** Add evaluator dependency. Validate the entire 200 before atomic replacement. Store request start time with the snapshot. Renew only on exact 304. Schedule one in-flight request every 15 seconds with up to 1 second jitter and bounded retry.
-- [ ] **12C** Test wrong scope, invalid schema, same revision with changed bytes, downgrade, orphan 304 and delayed success after close. On 401 or 403 clear state and validator immediately.
-- [ ] **12D** Show a slow request consumes freshness time. Demonstrate valid recovery after a transient failure and full restart after revocation.
+- [x] **12A** Use a fake monotonic clock and scripted HTTP responses. Verify a failed refresh cannot extend a cached snapshot beyond 59,999 ms.
+- [x] **12B** Add evaluator dependency. Validate the entire 200 before atomic replacement. Store request start time with the snapshot. Renew only on exact 304. Schedule one in-flight request every 15 seconds with up to 1 second jitter and bounded retry.
+- [x] **12C** Test wrong scope, invalid schema, same revision with changed bytes, downgrade, orphan 304 and delayed success after close. On 401 or 403 clear state and validator immediately.
+- [x] **12D** Show a slow request consumes freshness time. Demonstrate valid recovery after a transient failure and full restart after revocation.
 
 ### 13 · Evaluate locally through the SDK
 
@@ -239,10 +239,12 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §6.1–6.2 · AT-08, AT-09, AT-12, AT-13, AT-14
 
-- [ ] **13A** Assert `booleanDetails(key, fallback, context)` returns immediately with NOT_READY before startup. Exercise both Boolean defaults.
-- [ ] **13B** Implement start, awaitReady, status, booleanDetails, booleanValue and close per §6. Load one VerifiedSnapshot and delegate to FlagEvaluator. Return STALE at 60,000 ms.
-- [ ] **13C** Suspend refresh, instrument HTTP, SQL and disk, then make 100,000 decisions. Swap two distinct snapshots concurrently. Reject mixed metadata. Close twice during refresh.
-- [ ] **13D** Show zero evaluation I/O, no leaked workers and CLOSED after a delayed response. Check status contains no credentials or targets.
+- [x] **13A** Assert `booleanDetails(key, fallback, context)` returns immediately with NOT_READY before startup. Exercise both Boolean defaults.
+- [x] **13B** Implement start, awaitReady, status, booleanDetails, booleanValue and close per §6. Load one VerifiedSnapshot and delegate to FlagEvaluator. Return STALE at 60,000 ms.
+- [x] **13C** Suspend refresh, instrument HTTP, SQL and disk, then make 100,000 decisions. Swap two distinct snapshots concurrently. Reject mixed metadata. Close twice during refresh.
+- [x] **13D** Show zero evaluation I/O, no leaked workers and CLOSED after a delayed response. Check status contains no credentials or targets.
+
+**Review of 12–13.** SnapshotSyncTest checks the exact expiry boundary, validation and single-flight refresh. FlagClientTest exercises 100,000 calls with polling suspended, records file and socket events, counts fetches and races readers against 200 new revisions. The evaluator and SDK have no direct JDBC dependency. SdkIntegrationTest uses real HTTP and PostgreSQL to observe an edit, a matching 304 and revoked scope access.
 
 ### 14 · Serve both report versions
 
