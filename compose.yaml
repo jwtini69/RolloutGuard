@@ -1,4 +1,23 @@
+# Both demo processes connect to the loopback-only control plane on the host.
+x-reports: &reports
+  image: eclipse-temurin:21-jre
+  profiles: [reports]
+  network_mode: host
+  environment:
+    SPRING_PROFILES_ACTIVE: demo
+    DELIVERY_READER_TOKEN:
+  volumes:
+    - ./demo-reports/target/demo-reports-0.1.0-SNAPSHOT.jar:/reports.jar:ro
+  entrypoint: ["java", "-jar", "/reports.jar"]
+
 services:
+  reports-a:
+    <<: *reports
+    command: ["--server.port=8181"]
+  reports-b:
+    <<: *reports
+    command: ["--server.port=8182"]
+
   postgres:
     image: postgres:18
     environment:

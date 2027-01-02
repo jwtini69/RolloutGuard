@@ -2,9 +2,9 @@
 
 A Java feature management project for releasing a new report generator gradually. The goal is to deploy both generators together, route a stable group of users to v2, and switch back to v1 automatically if errors or latency rise.
 
-**Current status — Tasks 01–13.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and exposes HTTP endpoints for CREATE, TARGET, ENABLE, DISABLE and ARCHIVE commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. Operators can preview decisions and inspect audit history. The Java SDK polls for verified snapshots and evaluates flags locally. The demo report application and rollout automation are planned.
+**Current status — Tasks 01–16.** The evaluator supports OFF, ON, TARGETED and percentage rollouts. The control plane authenticates local bearer credentials and exposes HTTP endpoints for flag management and manual rollout commands. Successful edits publish a complete PostgreSQL snapshot, audit event and command receipt atomically. Operators can preview decisions and inspect audit history. The Java SDK polls for verified snapshots and evaluates flags locally. Two demo report instances can switch versions live. Outcome reporting and automatic progression are planned.
 
-[Run locally](#run-locally) · [Java SDK](#java-sdk) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
+[Run locally](#run-locally) · [Manual rollout](#try-a-manual-rollout) · [Java SDK](#java-sdk) · [Architecture](#planned-architecture) · [Example rollout](#follow-one-rollout) · [Rollback policy](#how-the-controller-decides) · [Roadmap](#roadmap) · [Requirements](project-requirements.md) · [Implementation plan](implementation-plan.md)
 
 ## Run locally
 
@@ -25,7 +25,7 @@ python3 scripts/check-cohorts.py evaluator/target/cohorts.csv
 
 Expect 10,000 matches and selection counts of 1,007, 2,526 and 5,045 at 10%, 25% and 50%.
 
-After verification, start PostgreSQL with Docker Compose and run the packaged control plane. The following Bash commands generate a local password once in the ignored `.secrets/` directory. Keep this file for the lifetime of the database volume.
+After verification, start PostgreSQL with Docker Compose and run the packaged control plane. The following Bash commands generate separate owner and application passwords in the ignored `.secrets/` directory. Keep both files for the lifetime of the database volume.
 
 ```bash
 mkdir -p .secrets
@@ -33,6 +33,10 @@ if [ ! -f .secrets/postgres-password ]; then
   (umask 077 && openssl rand -hex 24 > .secrets/postgres-password)
 fi
 export POSTGRES_PASSWORD="$(cat .secrets/postgres-password)"
+if [ ! -f .secrets/runtime-password ]; then
+  (umask 077 && openssl rand -hex 24 > .secrets/runtime-password)
+fi
+export ROLLOUTGUARD_APP_PASSWORD="$(cat .secrets/runtime-password)"
 export DELIVERY_CREDENTIALS="$PWD/.secrets/local-http.json"
 if [ ! -e "$DELIVERY_CREDENTIALS" ]; then
   (umask 077 && cat > "$DELIVERY_CREDENTIALS" <<EOF
@@ -44,10 +48,15 @@ EOF
   )
 fi
 docker compose up -d --wait
+./scripts/provision-runtime
 java -jar control-plane/target/control-plane-0.1.0-SNAPSHOT.jar --delivery.bootstrap=true
 ```
 
-Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql), [V2](control-plane/src/main/resources/db/migration/V2__rollouts_and_history.sql) and [V2.1](control-plane/src/main/resources/db/migration/V2_1__snapshot_wire_payload.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
+**Upgrading an existing volume** — keep the existing owner password. Follow the setup above, including [provision-runtime](scripts/provision-runtime), before the first startup with V3. The script creates the local login only if absent and leaves existing passwords and data intact. A lost runtime password requires an owner-managed reset.
+
+Flyway uses `rolloutguard` with `POSTGRES_PASSWORD`. The application pool uses `rolloutguard_app` with `ROLLOUTGUARD_APP_PASSWORD`. This role can read and append snapshots, audit events and command receipts, and update current configuration. Only fixture setup and cleanup use owner access in tests. For deployments outside local development, run migrations separately and start the application with Flyway disabled and no owner credential.
+
+Flyway applies [V1](control-plane/src/main/resources/db/migration/V1__configuration.sql), [V2](control-plane/src/main/resources/db/migration/V2__rollouts_and_history.sql), [V2.1](control-plane/src/main/resources/db/migration/V2_1__snapshot_wire_payload.sql) and [V3](control-plane/src/main/resources/db/migration/V3__runtime_permissions.sql) on startup. The optional bootstrap flag seeds empty revision 0 for acme/research in staging and demo-prod, and orbit/research in staging. Rerunning it preserves existing data. PostgreSQL listens on loopback port 55432. Run `docker compose stop` in the same shell after stopping the app to retain the volume.
 
 To trace a preview, read [ControlApiTest](control-plane/src/test/java/dev/delivery/controlplane/control/ControlApiTest.java). Both users initially receive v1. Targeting user-002 in Acme staging selects v2 for that user while Orbit stays on v1. [PreviewService](control-plane/src/main/java/dev/delivery/controlplane/control/PreviewService.java) loads the committed snapshot and calls [FlagEvaluator](evaluator/src/main/java/dev/delivery/evaluator/FlagEvaluator.java).
 
@@ -92,6 +101,72 @@ Local authentication is closed by default. Set `DELIVERY_CREDENTIALS` to the pat
 Follow [CommandServiceTest](control-plane/src/test/java/dev/delivery/controlplane/control/CommandServiceTest.java) for a complete exercise without HTTP. Two different edits against revision 7 yield one revision 8 and one stale rejection. An exact retry by the same actor returns the original receipt even after another edit. An audit failure rolls back the entire transaction.
 
 The [snapshot schema](contracts/snapshot.schema.json) and [staging fixture](contracts/staging.json) describe the UTF-8 output. The compiler sorts flags and targets, omits archived keys and operator metadata, and enforces 100 flags and 256 KiB. PostgreSQL stores the document as JSONB. V2.1 also preserves the exact compiler output for new publications. Older JSONB snapshots are serialized in canonical order when read.
+
+## Try a manual rollout
+
+Continue from the staging example above with the control plane running and `report-v2` OFF at revision 1. In the same Bash terminal that defines `token_for`, start two local instances of [demo-reports](demo-reports/src/main/java/dev/delivery/reports/ReportApi.java). Both read `acme/research/staging`.
+
+```bash
+export DELIVERY_READER_TOKEN="$(token_for sdk)"
+reports_jar=demo-reports/target/demo-reports-0.1.0-SNAPSHOT.jar
+java -jar "$reports_jar" --spring.profiles.active=demo --server.port=8181 &
+first_pid=$!
+java -jar "$reports_jar" --spring.profiles.active=demo --server.port=8182 &
+second_pid=$!
+```
+
+Alternatively, on Linux with host networking, export the same reader token and `POSTGRES_PASSWORD="$(cat .secrets/postgres-password)"`, then run `docker compose --profile reports up -d reports-a reports-b`. Both methods use the JAR built by Maven. The SDK defaults to the control plane at `http://127.0.0.1:8180`. Override it with `DELIVERY_ENDPOINT`.
+
+Once both instances have started, compare the same two synthetic users on each.
+
+```bash
+compare_reports() {
+  for port in 8181 8182; do
+    for subject in user-001 user-002; do
+      printf '%s %s ' "$port" "$subject"
+      curl -fsS -H 'Content-Type: application/json' \
+        -d "{\"subject\":\"$subject\",\"fixtureId\":\"cloud-01\"}" \
+        "http://127.0.0.1:$port/demo/reports"
+      echo
+    done
+  done
+}
+compare_reports
+```
+
+Expect v1 for both users at revision 1. Both generators return three services and a monthly cost of 12,500 cents. The demo profile also shows the decision reason and revision. A request keeps its initial generator even if the configuration changes while the report runs.
+
+Start the 10% rollout and capture the ID from the receipt. Use the same key and body for an exact retry. On HTTP 412, read `GET /control` and review the current state before issuing a new command.
+
+```bash
+rollout_patch() {
+  curl -fsS -X PATCH -H "$operator" -H 'Content-Type: application/json' \
+    -H "If-Match: \"rev-$1\"" -H "Idempotency-Key: $2" -d "$3" "$base/control"
+}
+receipt=$(rollout_patch 1 start-report-001 \
+  '{"op":"START","flagKey":"report-v2","policy":"guard-v1","reason":"Compare generators"}')
+rid=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["rolloutId"])' <<< "$receipt")
+echo "$rid"
+```
+
+Run `compare_reports` again after the next SDK poll, normally within 16 seconds. At revision 2 both instances should give user-001 v1 and user-002 v2 with reason `SPLIT`. Inspect each transition below with `curl -i -H "$operator" "$base/control"`. Run the commands one at a time on this fresh example.
+
+```bash
+rollout_patch 2 pause-report-001 \
+  "{\"op\":\"PAUSE\",\"flagKey\":\"report-v2\",\"rolloutId\":\"$rid\",\"reason\":\"Investigate\"}"
+rollout_patch 3 resume-report-001 \
+  "{\"op\":\"RESUME\",\"flagKey\":\"report-v2\",\"rolloutId\":\"$rid\",\"reason\":\"Checks passed\"}"
+rollout_patch 4 abort-report-001 \
+  "{\"op\":\"ABORT\",\"flagKey\":\"report-v2\",\"rolloutId\":\"$rid\",\"reason\":\"End trial\"}"
+curl -fsS -H "$operator" "$base/audit?rolloutId=$rid"
+```
+
+- **PAUSE** retains the rollout slot and assignments. Decisions become ineligible for measurement.
+- **RESUME** keeps the stage and starts a fresh measurement period (epoch 2 here). On-call responders can pause, abort or disable. Resuming requires a developer in staging or a release operator.
+- **ABORT** ends this specific release and publishes OFF. After refresh both users get v1 at revision 5.
+- **DISABLE** is the emergency alternative for any active flag. Send `{"op":"DISABLE","flagKey":"report-v2","reason":"Incident"}` with the current revision and a fresh command key. It needs no rollout ID. Clients apply OFF on refresh. Disconnected clients fall back to v1 at 60 seconds since the last verified request began.
+
+Stop the local processes with `kill "$first_pid" "$second_pid"` or stop the Compose services with `docker compose --profile reports stop reports-a reports-b`.
 
 ## Java SDK
 
@@ -149,10 +224,12 @@ Fallback decisions have no variation or measurement eligibility. Revision `-1` m
 
 | File | What it does today |
 | --- | --- |
-| [Parent POM](pom.xml) | Sets Java 21 and Spring Boot 4.2.1 and builds all three modules. |
+| [Parent POM](pom.xml) | Sets Java 21 and Spring Boot 4.2.1 and builds all five modules. |
 | [ControlPlaneApplication.java](control-plane/src/main/java/dev/delivery/controlplane/ControlPlaneApplication.java) | Starts the Spring MVC application with Actuator. |
 | [application.properties](control-plane/src/main/resources/application.properties) | Sets the address, port and exposed health endpoint. |
 | [ControlPlaneApplicationTests.java](control-plane/src/test/java/dev/delivery/controlplane/ControlPlaneApplicationTests.java) | Sends a real HTTP request and checks the status code and response body. |
+| [ConfigurationPublisher.java](control-plane/src/main/java/dev/delivery/controlplane/control/ConfigurationPublisher.java) | Locks the environment and publishes a single new revision with its audit event inside the command transaction. |
+| [SnapshotDecoder.java](snapshot-wire/src/main/java/dev/delivery/wire/SnapshotDecoder.java) | Validates the same snapshot format for preview and SDK refresh. The evaluator rejects multiple running or paused rollouts in one environment. |
 | [Evaluator POM](evaluator/pom.xml) | Configures a plain Java module with JUnit Jupiter. |
 | [CI workflow](.github/workflows/verify.yml) | Runs Maven verification on Java 21 for pushes and pull requests. |
 
@@ -210,7 +287,7 @@ The environment starts empty at revision 0. Creating the OFF flag publishes revi
 
 ### 2. Decide which generator handles a request
 
-The planned demo accepts `POST /demo/reports` with a synthetic subject and fixture.
+The demo accepts `POST /demo/reports` with a synthetic subject and fixture.
 
 ```json
 {"subject":"user-002","fixtureId":"cloud-01"}
@@ -236,14 +313,14 @@ The comparison is strict. Bucket 999 qualifies at 10% and bucket 1,000 does not.
 
 ### 3. Keep the decision with the outcome
 
-The planned application makes one decision at request entry. The selection logic looks like this.
+The application makes one decision at request entry. The selection logic looks like this.
 
 ```java
 var decision = client.booleanDetails("report-v2", false, context);
 var result = decision.value() ? reports.v2(input) : reports.v1(input);
 ```
 
-The handler also times execution and reports success, failure or timeout for an eligible rollout decision. If the configuration changes mid-request, the handler finishes with its original generator and labels the outcome with the original decision.
+Task 20 will time execution and report success, failure or timeout for an eligible rollout decision. If the configuration changes mid-request, the handler finishes with its original generator and labels the outcome with the original decision.
 
 | Identifier | What it tracks | Example |
 | --- | --- | --- |
@@ -299,7 +376,7 @@ The control plane uses the base path `/v1/projects/{project}/environments/{envir
 | Method and relative path | Purpose |
 | --- | --- |
 | `GET /control` | Read flag settings, active rollout state and revision ETag. |
-| `PATCH /control` | Submit CREATE, TARGET, ENABLE, DISABLE or ARCHIVE with a reason. Rollout commands are planned. |
+| `PATCH /control` | Submit CREATE, TARGET, ENABLE, DISABLE, ARCHIVE, START, PAUSE, RESUME or ABORT with a reason. |
 | `POST /preview` | Check a subject's assignment without changing state. |
 | `GET /snapshot` | Fetch or revalidate the SDK configuration. |
 | `GET /stream` | **Planned.** Subscribe to revision hints. |
@@ -326,7 +403,7 @@ The [implementation plan](implementation-plan.md#seven-weekly-milestones) budget
 | 6 | Automated rollout | Complete a healthy run and roll back a faulty run across a controller restart. |
 | 7 | Release evidence | Reproduce the demos from a clean checkout and publish measurements. |
 
-**P0 core work** is underway. Tasks 01–13 are complete. Task 14 integrates the SDK into the demo report application. The full demo will use local infrastructure and synthetic data.
+**P0 core work** is underway. Tasks 01–16 are complete. Task 17 adds server-sent notifications of committed revisions. The full demo will use local infrastructure and synthetic data.
 
 **P1 portfolio work** includes the existing CI workflow. The OpenFeature adapter, two-replica demonstration, tracing, dashboard, load results, failure video and operator runbook remain pending. No benchmark results are available yet.
 

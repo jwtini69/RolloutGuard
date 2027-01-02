@@ -1,0 +1,5 @@
+[
+  {"service":"compute","monthlyCostCents":7200},
+  {"service":"storage","monthlyCostCents":3800},
+  {"service":"network","monthlyCostCents":1500}
+]

@@ -27,6 +27,7 @@ class CommandServiceTest {
     private static final String KEY = "report-v2";
     @Autowired CommandService commands;
     @Autowired JdbcTemplate db;
+    @Autowired PostgresTestConfiguration.FixtureOwner owner;
     @Autowired OpaqueTokenIntrospector registry;
 
     private void login(String token) {
@@ -42,9 +43,7 @@ class CommandServiceTest {
     @AfterEach
     void clear() {
         SecurityContextHolder.clearContext();
-        db.execute("TRUNCATE audit_events, command_receipts, flags, rollouts");
-        db.update("DELETE FROM snapshots WHERE revision>0");
-        db.update("UPDATE environments SET revision=0");
+        owner.reset();
     }
 
     private Create create(String key) {
@@ -56,6 +55,32 @@ class CommandServiceTest {
         assertThat(db.queryForObject("SELECT count(*) FROM snapshots", Integer.class)).isEqualTo(3 + revision);
         assertThat(db.queryForObject("SELECT count(*) FROM audit_events", Integer.class)).isEqualTo(revision);
         assertThat(db.queryForObject("SELECT count(*) FROM command_receipts", Integer.class)).isEqualTo(revision);
+    }
+
+    @Test
+    void runtimeCanAppendAndReplayButCannotRewriteHistory() {
+        var first = commands.execute(STAGE, 0, "create-001", create(KEY));
+        assertThat(commands.execute(STAGE, 0, "create-001", create(KEY))).isEqualTo(first);
+        for (String table : List.of("snapshots", "audit_events", "command_receipts")) {
+            for (String sql : List.of("UPDATE " + table + " SET env_id=env_id WHERE false",
+                    "DELETE FROM " + table + " WHERE false")) {
+                assertThatThrownBy(() -> db.execute(sql)).isInstanceOf(DataAccessException.class)
+                        .hasRootCauseInstanceOf(java.sql.SQLException.class)
+                        .rootCause().extracting(e -> ((java.sql.SQLException) e).getSQLState()).isEqualTo("42501");
+            }
+            assertThat(db.queryForObject("SELECT has_table_privilege(current_user, ?, 'TRUNCATE')",
+                    Boolean.class, table)).isFalse();
+        }
+        checkHistory(1);
+    }
+
+    @Test
+    void rejectsThe101stFlagWithoutPublishingOrSavingTheAttempt() {
+        for (int i = 0; i < 100; i++) commands.execute(STAGE, i, "create-00" + i, create("flag-" + i));
+        assertThatIllegalArgumentException().isThrownBy(() ->
+                commands.execute(STAGE, 100, "create-extra", create("extra")));
+        assertThat(db.queryForObject("SELECT count(*) FROM flags", Integer.class)).isEqualTo(100);
+        checkHistory(100);
     }
 
     @Test
@@ -101,14 +126,14 @@ class CommandServiceTest {
 
     @Test
     void auditFailureRollsBackTheWholeChange() {
-        db.execute("ALTER TABLE audit_events ADD CONSTRAINT fail_test CHECK (false)");
+        owner.db().execute("ALTER TABLE audit_events ADD CONSTRAINT fail_test CHECK (false)");
         try {
             assertThatThrownBy(() -> commands.execute(STAGE, 0, "create-001", create(KEY)))
                     .isInstanceOf(DataAccessException.class);
             checkHistory(0);
             assertThat(db.queryForObject("SELECT count(*) FROM flags", Integer.class)).isZero();
         } finally {
-            db.execute("ALTER TABLE audit_events DROP CONSTRAINT fail_test");
+            owner.db().execute("ALTER TABLE audit_events DROP CONSTRAINT fail_test");
         }
     }
 

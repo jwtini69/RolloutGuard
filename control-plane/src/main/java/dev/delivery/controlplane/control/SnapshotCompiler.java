@@ -1,6 +1,7 @@
 package dev.delivery.controlplane.control;
 
 import dev.delivery.evaluator.Snapshot;
+import dev.delivery.wire.SnapshotDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
@@ -17,6 +18,10 @@ public class SnapshotCompiler {
 
     public String compile(Scope scope, long revision, List<Snapshot.Flag> flags) {
         var snapshot = new Snapshot(scope.tenant(), scope.project(), scope.environment(), revision, flags);
+        return encode(snapshot);
+    }
+
+    String encode(Snapshot snapshot) {
         var root = json.createObjectNode();
         root.put("schemaVersion", 1);
         root.put("tenant", snapshot.tenant());
@@ -48,7 +53,7 @@ public class SnapshotCompiler {
     }
 
     private static void checkSize(byte[] bytes) {
-        if (bytes.length > 256 * 1024) {
+        if (bytes.length > SnapshotDecoder.MAX_BYTES) {
             throw new IllegalArgumentException("Snapshot exceeds 256 KiB");
         }
     }

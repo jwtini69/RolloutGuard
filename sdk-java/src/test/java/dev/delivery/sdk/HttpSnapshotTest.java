@@ -1,5 +1,6 @@
 package dev.delivery.sdk;
 
+import dev.delivery.wire.SnapshotDecoder;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.URI;

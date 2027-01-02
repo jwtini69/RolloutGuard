@@ -19,8 +19,10 @@
 
     <modules>
         <module>evaluator</module>
+        <module>snapshot-wire</module>
         <module>sdk-java</module>
         <module>control-plane</module>
+        <module>demo-reports</module>
     </modules>
 
     <properties>

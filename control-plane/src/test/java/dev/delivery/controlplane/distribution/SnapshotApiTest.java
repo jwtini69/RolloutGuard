@@ -39,7 +39,7 @@ class SnapshotApiTest extends HttpFixture {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo(db.queryForObject(
                 "SELECT wire_payload FROM snapshots WHERE revision=1", String.class));
-        db.update("UPDATE snapshots SET wire_payload=NULL WHERE revision=1");
+        owner.db().update("UPDATE snapshots SET wire_payload=NULL WHERE revision=1");
         assertThat(request("GET", path, "reader-test", null).body()).isEqualTo(response.body());
     }
 }

@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 public abstract class HttpFixture {
     @LocalServerPort int port;
     @Autowired protected JdbcTemplate db;
+    @Autowired protected PostgresTestConfiguration.FixtureOwner owner;
     @Autowired protected JsonMapper json;
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -48,8 +49,6 @@ public abstract class HttpFixture {
     @AfterEach
     void resetFixture() {
         client.close();
-        db.execute("TRUNCATE audit_events, command_receipts, flags, rollouts");
-        db.update("DELETE FROM snapshots WHERE revision>0");
-        db.update("UPDATE environments SET revision=0");
+        owner.reset();
     }
 }

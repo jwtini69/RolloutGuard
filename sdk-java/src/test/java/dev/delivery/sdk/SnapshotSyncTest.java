@@ -1,5 +1,6 @@
 package dev.delivery.sdk;
 
+import dev.delivery.wire.SnapshotDecoder;
 import java.io.IOException;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
@@ -78,7 +79,11 @@ class SnapshotSyncTest {
             assertNotNull(saved);
             clock.set(1_000_000_000L);
             String newer = FIXTURE.replace("\"revision\": 2", "\"revision\": 3");
-            for (String invalid : List.of("{", newer + "{}", newer.replace("acme", "orbit"),
+            String flag = newer.substring(newer.indexOf('[') + 1, newer.lastIndexOf(']'));
+            String second = flag.replace("report-v2", "report-v3").replace("RUNNING", "PAUSED")
+                    .replace("783c15400001", "783c15400002");
+            String twoLive = newer.replace(flag, flag + "," + second);
+            for (String invalid : List.of(twoLive, "{", newer + "{}", newer.replace("acme", "orbit"),
                     newer.replace("research", "other"), newer.replace("staging", "demo-prod"),
                     newer.replace("schemaVersion\": 1", "schemaVersion\": 2"),
                     newer.replace("crc32-ieee-v1", "bad"), newer.replace("1000", "1001"),
@@ -170,11 +175,13 @@ class SnapshotSyncTest {
         String off = "{\"key\":\"report-v2\",\"salt\":\"salt\",\"mode\":\"OFF\"}";
         String target = "{\"key\":\"report-v2\",\"salt\":\"salt\",\"mode\":\"TARGETED\","
                 + "\"subjects\":[\"a\",\"b\"],\"groups\":[]}";
-        assertEquals(1, SnapshotDecoder.decode(prefix + target + "]}", SCOPE).flags().size());
+        assertEquals(1, SnapshotDecoder.decode(prefix + target + "]}",
+                SCOPE.tenant(), SCOPE.project(), SCOPE.environment()).flags().size());
         for (String invalid : List.of(off + "," + off, target.replace("\"b\"", "\"a\""),
                 target.replace("\"b\"", "123"), target.replace("TARGETED", "OFF"),
                 target.replace("\"a\",\"b\"", "\"b\",\"a\""))) {
-            assertThrows(IllegalArgumentException.class, () -> SnapshotDecoder.decode(prefix + invalid + "]}", SCOPE));
+            assertThrows(IllegalArgumentException.class, () -> SnapshotDecoder.decode(prefix + invalid + "]}",
+                    SCOPE.tenant(), SCOPE.project(), SCOPE.environment()));
         }
     }
 }

@@ -13,6 +13,9 @@ public record Snapshot(String tenant, String project, String environment, long r
         requireKey(project);
         requireKey(environment);
         flags = List.copyOf(flags);
+        if (flags.stream().filter(flag -> flag.rule() instanceof Rollout).count() > 1) {
+            throw new IllegalArgumentException("Only one running or paused rollout per environment");
+        }
         if (revision < 0 || flags.size() > 100 || flags.stream().map(Flag::key).distinct().count() != flags.size()) {
             throw new IllegalArgumentException("Invalid revision, flag count or duplicate key");
         }

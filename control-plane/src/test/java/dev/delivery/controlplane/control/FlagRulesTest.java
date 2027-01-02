@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import dev.delivery.controlplane.PostgresTestConfiguration;
 import dev.delivery.evaluator.Decision;
+import dev.delivery.evaluator.Snapshot;
 import dev.delivery.evaluator.FlagEvaluator;
 import dev.delivery.evaluator.EvaluationContext;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,20 @@ class FlagRulesTest {
     }
 
     private Decision evaluate(Scope scope, String user, String... groups) {
-        return FlagEvaluator.evaluate(drafts.load(scope), KEY, false, new EvaluationContext(user, List.of(groups)));
+        var draft = new Snapshot(scope.tenant(), scope.project(), scope.environment(), 0, drafts.flags(scope));
+        return FlagEvaluator.evaluate(draft, KEY, false, new EvaluationContext(user, List.of(groups)));
+    }
+
+    @Test
+    void previewRejectsUnexpectedFieldsEvenInLegacyJson() {
+        db.update("""
+                INSERT INTO snapshots(env_id, revision, payload)
+                SELECT env_id, 1, payload || '{"revision":1,"unexpected":true}'::jsonb
+                FROM snapshots WHERE revision=0 AND payload->>'tenant'='acme' AND payload->>'environment'='staging'
+                """);
+        db.update("UPDATE environments SET revision=1 WHERE tenant_key='acme' AND env_key='staging'");
+        assertThatIllegalStateException().isThrownBy(() -> preview.evaluate(ACME, KEY, false,
+                new EvaluationContext("user-001", List.of())));
     }
 
     @Test

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Local Compose only. Works with both empty and existing PostgreSQL volumes.
+set -euo pipefail
+: "${ROLLOUTGUARD_APP_PASSWORD:?Set ROLLOUTGUARD_APP_PASSWORD first}"
+export ROLLOUTGUARD_APP_PASSWORD
+docker compose exec -T -e ROLLOUTGUARD_APP_PASSWORD postgres \
+  psql -X -U rolloutguard -d rolloutguard -v ON_ERROR_STOP=1 <<'SQL'
+\getenv password ROLLOUTGUARD_APP_PASSWORD
+SELECT format('CREATE ROLE rolloutguard_app LOGIN PASSWORD %L', :'password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'rolloutguard_app')
+\gexec
+SQL

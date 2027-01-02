@@ -1,6 +1,7 @@
 {
   "orbit-test": {"actor":"dev","tenant":"orbit","grants":[{"project":"research","environment":"staging","role":"DEVELOPER"}]},
   "viewer-test": {"actor":"viewer","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"VIEWER"}]},
+  "oncall-test": {"actor":"oncall","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"ON_CALL"}]},
   "stage-test": {"actor":"dev","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"DEVELOPER"}]},
   "report-test": {"actor":"reports","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"REPORTER"}]},
   "reader-test": {"actor":"sdk","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"SDK_READER"}]},

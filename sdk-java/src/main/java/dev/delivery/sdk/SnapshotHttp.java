@@ -1,5 +1,6 @@
 package dev.delivery.sdk;
 
+import dev.delivery.wire.SnapshotDecoder;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: RolloutGuard management and distribution
-  version: 0.2.0
+  version: 0.3.0
 servers:
   - url: http://127.0.0.1:8180
 security:
@@ -39,6 +39,14 @@ components:
             - properties: {groups: {minItems: 1}}
         - properties:
             op: {enum: [ENABLE, DISABLE, ARCHIVE]}
+        - required: [policy]
+          properties:
+            op: {const: START}
+            policy: {const: guard-v1}
+        - required: [rolloutId]
+          properties:
+            op: {enum: [PAUSE, RESUME, ABORT]}
+            rolloutId: {type: string, format: uuid}
     Receipt:
       type: object
       required: [op, appliedRevision, auditId]
@@ -46,6 +54,7 @@ components:
         op: {type: string}
         appliedRevision: {type: integer}
         auditId: {type: integer}
+        rolloutId: {type: string, format: uuid, description: Present when the command affected a rollout.}
     Error:
       type: object
       required: [code, message, requestId]

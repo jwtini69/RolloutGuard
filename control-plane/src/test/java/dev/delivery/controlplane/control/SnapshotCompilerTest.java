@@ -28,8 +28,23 @@ class SnapshotCompilerTest {
         var result = compiler.compile(STAGE, 2, List.of(new Flag("report-v2", "cohort-1", rollout)));
         assertThat(json.readTree(result)).isEqualTo(json.readTree(Files.readString(contract.resolve("staging.json"))));
         assertThat(schema.validate(result, InputFormat.JSON)).isEmpty();
+        var twoLive = (tools.jackson.databind.node.ObjectNode) json.readTree(result);
+        var flags = twoLive.withArray("flags");
+        var second = (tools.jackson.databind.node.ObjectNode) flags.get(0).deepCopy();
+        second.put("key", "report-v3");
+        second.withObject("rollout").put("state", "PAUSED").put("id", UUID.randomUUID().toString());
+        flags.add(second);
+        assertThat(schema.validate(json.writeValueAsString(twoLive), InputFormat.JSON)).isNotEmpty();
         assertThat(schema.validate(result.replace("crc32-ieee-v1", "unknown"), InputFormat.JSON)).isNotEmpty();
         assertThat(schema.validate(compiler.compile(STAGE, 0, List.of()), InputFormat.JSON)).isEmpty();
+    }
+
+    @Test
+    void pausedAndRunningCannotShareAnEnvironment() {
+        var running = new Rollout(UUID.randomUUID(), State.RUNNING, 0, 1, 1000);
+        var paused = new Rollout(UUID.randomUUID(), State.PAUSED, 0, 1, 1000);
+        assertThatIllegalArgumentException().isThrownBy(() -> compiler.compile(STAGE, 2,
+                List.of(new Flag("a", "salt", running), new Flag("b", "salt", paused))));
     }
 
     @Test

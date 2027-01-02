@@ -1,5 +1,6 @@
 package dev.delivery.sdk;
 
+import dev.delivery.wire.SnapshotDecoder;
 import dev.delivery.sdk.ClientStatus.Failure;
 import dev.delivery.sdk.ClientStatus.State;
 import java.io.IOException;
@@ -141,7 +142,7 @@ final class SnapshotSync implements AutoCloseable {
         }
         if (response.status() != 200) return failed(old, Failure.HTTP);
         try {
-            var snapshot = SnapshotDecoder.decode(response.payload(), scope);
+            var snapshot = SnapshotDecoder.decode(response.payload(), scope.tenant(), scope.project(), scope.environment());
             String expected = "\"cfg-" + snapshot.revision() + "\"";
             if (!expected.equals(response.etag())) return failed(old, Failure.INVALID);
             if (old != null && (snapshot.revision() < old.snapshot().revision()

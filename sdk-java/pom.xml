@@ -16,7 +16,7 @@
     <dependencies>
         <dependency>
             <groupId>dev.delivery</groupId>
-            <artifactId>evaluator</artifactId>
+            <artifactId>snapshot-wire</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

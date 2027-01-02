@@ -1,4 +1,4 @@
-package dev.delivery.sdk;
+package dev.delivery.wire;
 
 import dev.delivery.evaluator.Snapshot;
 import java.nio.charset.StandardCharsets;
@@ -12,22 +12,22 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Validate the full wire document before any flag becomes visible. */
-final class SnapshotDecoder {
-    static final int MAX_BYTES = 256 * 1024;
+public final class SnapshotDecoder {
+    public static final int MAX_BYTES = 256 * 1024;
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
 
     private SnapshotDecoder() {}
 
-    static Snapshot decode(String payload, Scope scope) {
+    public static Snapshot decode(String payload, String tenant, String project, String environment) {
         require(payload.getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES);
         var root = JSON.readTree(payload);
         fields(root, "schemaVersion", "tenant", "project", "environment", "revision", "flags");
         require(number(root, "schemaVersion") == 1
-                && text(root, "tenant").equals(scope.tenant())
-                && text(root, "project").equals(scope.project())
-                && text(root, "environment").equals(scope.environment()));
+                && text(root, "tenant").equals(tenant)
+                && text(root, "project").equals(project)
+                && text(root, "environment").equals(environment));
         var entries = root.get("flags");
         require(entries.isArray() && entries.size() <= 100);
         var flags = new ArrayList<Snapshot.Flag>();
@@ -36,7 +36,7 @@ final class SnapshotDecoder {
             if (!flags.isEmpty()) require(flags.getLast().key().compareTo(key) < 0);
             flags.add(new Snapshot.Flag(key, text(flag, "salt"), rule(flag)));
         }
-        return new Snapshot(scope.tenant(), scope.project(), scope.environment(), number(root, "revision"), flags);
+        return new Snapshot(tenant, project, environment, number(root, "revision"), flags);
     }
 
     private static Snapshot.Rule rule(JsonNode flag) {

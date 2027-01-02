@@ -2,6 +2,7 @@ package dev.delivery.controlplane.control;
 
 import dev.delivery.evaluator.Snapshot;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -17,10 +18,9 @@ class FlagStore {
         this.json = json;
     }
 
-    // One statement reads the head and rules together, including an empty environment.
-    Snapshot load(Scope scope) {
+    List<Snapshot.Flag> flags(Scope scope) {
         return db.query("""
-                SELECT e.revision, f.flag_key, f.salt, f.mode, f.audience,
+                SELECT f.flag_key, f.salt, f.mode, f.audience,
                        r.id, r.state, r.stage, r.epoch
                 FROM environments e
                 LEFT JOIN flags f ON f.env_id=e.id AND f.mode <> 'ARCHIVED'
@@ -30,7 +30,6 @@ class FlagStore {
                 ORDER BY f.flag_key
                 """, rs -> {
             if (!rs.next()) throw new IllegalStateException("Unknown environment");
-            long revision = rs.getLong("revision");
             var flags = new ArrayList<Snapshot.Flag>();
             do {
                 String key = rs.getString("flag_key");
@@ -46,7 +45,7 @@ class FlagStore {
                 };
                 flags.add(new Snapshot.Flag(key, rs.getString("salt"), rule));
             } while (rs.next());
-            return new Snapshot(scope.tenant(), scope.project(), scope.environment(), revision, flags);
+            return flags;
         }, scope.tenant(), scope.project(), scope.environment());
     }
 }

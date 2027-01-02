@@ -22,7 +22,7 @@
 
 ## How to work one chunk at a time
 
-Continue at [**14A**](#14--serve-both-report-versions). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
+Continue at [**17A**](#17--publish-committed-hints). Each box is a stopping point. Read the named requirement and inspect the diff before checking a box. A letter describes a reviewable outcome, not a fixed duration. Repeat the red → green cycle for each case inside a larger chunk.
 
 | Chunk | Finish when |
 | --- | --- |
@@ -31,7 +31,7 @@ Continue at [**14A**](#14--serve-both-report-versions). Each box is a stopping p
 | C · Challenge | Add the listed counterexample first, reproduce it, then fix it and rerun both cases. |
 | D · Review | Run the check, inspect the stated evidence and review the diff. Commit just this task once green. |
 
-Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–13 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
+Run from the repository root. Each task depends on the preceding tasks unless marked optional. Tasks 01–16 are complete. Commands referring to future modules and scripts become available in the task that introduces them.
 
 - Java file paths use these package roots under `<module>/src/main/java/dev/delivery/`. Tests mirror them under `src/test/java/dev/delivery/`. A class name implies a file of the same name with the `.java` suffix.
 - **E** = `evaluator` → `evaluator/`, **C** = `control-plane` → `controlplane/`, **S** = `sdk-java` → `sdk/`, **R** = `demo-reports` → `reports/`, **P** = `provider-openfeature` → `provider/`. Put each named test beside its subject in the mirrored test tree. SQL migrations live in `control-plane/src/main/resources/db/migration/`.
@@ -254,10 +254,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §3.1, 6.1 · AT-33, AT-36
 
-- [ ] **14A** Pin the required report facts for a synthetic cloud-01 dataset. POST `/demo/reports` for user-002 and verify v1 with OFF.
-- [ ] **14B** Add Spring MVC and sdk-java. Evaluate once at entry with default false. Run exactly one generator, preserve required facts and expose generator, reason and revision in demo mode. Start two instances.
-- [ ] **14C** Change the snapshot while a request is running. Expect the original generator to finish. Reject unknown fixtures. Keep fault controls absent outside the demo profile.
-- [ ] **14D** Send the same request to both instances under OFF and staging ON. Compare facts and prove both switch without restarting.
+- [x] **14A** Pin the required report facts for a synthetic cloud-01 dataset. POST `/demo/reports` for user-002 and verify v1 with OFF.
+- [x] **14B** Add Spring MVC and sdk-java. Evaluate once at entry with default false. Run exactly one generator, preserve required facts and expose generator, reason and revision in demo mode. Start two instances.
+- [x] **14C** Change the snapshot while a request is running. Expect the original generator to finish. Reject unknown fixtures. Keep fault controls absent outside the demo profile.
+- [x] **14D** Send the same request to both instances under OFF and staging ON. Compare facts and prove both switch without restarting.
 
 **Week 3 review.** Switch a real report between generators, then disconnect configuration and demonstrate safe fallback at 60 seconds.
 
@@ -271,10 +271,10 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §9, 11, 12 · AT-15, AT-21
 
-- [ ] **15A** Submit 100 simultaneous START commands with one key from OFF. Require one rollout UUID, one revision and identical receipts.
-- [ ] **15B** Use the single-live constraint from task 09. Route START through CommandService. Freeze guard-v1 at stage 0, epoch 1, threshold 1,000 and next window 0.
-- [ ] **15C** Try another start on a different flag in the same environment. Reject with 409. Reject an unsupported policy and START from TARGETED.
-- [ ] **15D** Compare row counts, receipts, change event and snapshot metadata. Confirm an independent environment can start.
+- [x] **15A** Submit 100 simultaneous START commands with one key from OFF. Require one rollout UUID, one revision and identical receipts.
+- [x] **15B** Use the single-live constraint from task 09. Route START through CommandService. Freeze guard-v1 at stage 0, epoch 1, threshold 1,000 and next window 0.
+- [x] **15C** Try another start on a different flag in the same environment. Reject with 409. Reject an unsupported policy and START from TARGETED.
+- [x] **15D** Compare row counts, receipts, change event and snapshot metadata. Confirm an independent environment can start.
 
 ### 16 · Pause, resume and recover manually
 
@@ -284,10 +284,14 @@ At each weekly gate run `./mvnw -B verify` and demonstrate the stated behavior. 
 
 [**Coverage**](../../../project-requirements.md#17-acceptance-tests-and-benchmarks) §8.2, 9 · AT-21, AT-22
 
-- [ ] **16A** Pause a running release and assert unchanged bucket assignments, no measurement and a retained live slot.
-- [ ] **16B** Implement PAUSE, RESUME, ABORT and emergency DISABLE. Resume at the same stage with a new epoch, fresh clock and zero window cursor. End live releases on abort or disable.
-- [ ] **16C** Reject a mismatched rollout ID. Abort while paused and disable while running without telemetry. Confirm both publish OFF and release the slot.
-- [ ] **16D** Show revision and epoch before and after resume. Check on-call can pause and abort but cannot resume.
+- [x] **16A** Pause a running release and assert unchanged bucket assignments, no measurement and a retained live slot.
+- [x] **16B** Implement PAUSE, RESUME, ABORT and emergency DISABLE. Resume at the same stage with a new epoch, fresh clock and zero window cursor. End live releases on abort or disable.
+- [x] **16C** Reject a mismatched rollout ID. Abort while paused and disable while running without telemetry. Confirm both publish OFF and release the slot.
+- [x] **16D** Show revision and epoch before and after resume. Check on-call can pause and abort but cannot resume.
+
+**Review of 14–16.** ReportApiTest switches two instances between versions and holds a v2 request open during a configuration change. RolloutCommandsTest sends 100 identical STARTs and checks one committed release. RolloutLifecycleTest verifies that pausing keeps assignments, resuming advances the epoch and disabling another flag preserves the live release. Follow the [manual rollout walkthrough](../../../README.md#try-a-manual-rollout) to compare the two report instances.
+
+**Architecture review after Task 16.** The SDK and preview share strict snapshot decoding in `snapshot-wire`. Snapshot construction rejects more than one live rollout. V3 separates runtime grants from Flyway ownership. ConfigurationPublisher builds one new revision and writes the snapshot, head and audit event in the existing transaction. CommandService retains retry handling and the receipt. Regression tests cover restricted history writes, unknown fields, two live rollouts and the 101st flag.
 
 ### 17 · Publish committed hints
 

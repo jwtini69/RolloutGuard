@@ -23,7 +23,7 @@
 
 ## Understand it in one minute
 
-**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **14A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
+**[Open the step-by-step checklist](docs/superpowers/plans/2027-01-01-rolloutguard.md)** for 33 tasks across seven weeks. Continue with **17A**. Each task has four independently reviewable chunks and identifies the relevant acceptance tests by ID. Use this page for milestones and starter code, and track individual chunks in the checklist.
 
 Imagine both versions of the report generator are already running in the same application. An operator wants a few people to try v2. A feature flag called `report-v2` answers one question for each request. Should this user get the new generator?
 
@@ -63,6 +63,7 @@ Paths are relative to this repository. The Maven build, CI workflow, Spring Boot
 | `pom.xml`, `mvnw`, `.github/workflows/verify.yml`, `compose.yaml`, `.env.example` | Build, CI, local topology and credential names |
 | `contracts/openapi.yaml`, `contracts/snapshot.schema.json`, `contracts/staging.json` | Shared API, wire format and deterministic fixtures |
 | `evaluator/` | Pure assignment and Boolean decisions, shared by preview and the SDK |
+| `snapshot-wire/` | Strict JSON snapshot decoding for both preview and SDK refresh |
 | `control-plane/` | Scope authorization, commands, snapshot distribution, outcome ingestion and controller |
 | `sdk-java/`, `provider-openfeature/` | Background synchronization and local decisions, then an optional compatibility adapter |
 | `demo-reports/` | Two implementations of one report and asynchronous outcome reporting |
@@ -91,13 +92,13 @@ Tasks 07–10 are complete. Stream authorization and commit visibility over SSE 
 
 - [x] Implement GET `/snapshot` in `distribution/SnapshotApi.java` and verify conditional reads across two replicas.
 - [x] Implement the §6 client in `sdk/FlagClient.java` and `sdk/SnapshotSync.java`. Use an atomic snapshot with verification time measured from request start. Validate the entire 200 response or renew only on an exact 304. Poll every 15 seconds with up to one second of jitter. Limit refresh to one request at a time.
-- [ ] Add `reports/ReportApi.java` and `reports/Generators.java`. Route `POST /demo/reports` once via `client.booleanDetails("report-v2", false, context)`. Check both versions return the same required facts for `cloud-01`. Reject unknown fixtures. Expose faults only in a deliberate local demo profile. Verify native AT-33 across both instances.
+- [x] Add `reports/ReportApi.java` and `reports/Generators.java`. Route `POST /demo/reports` once via `client.booleanDetails("report-v2", false, context)`. Check both versions return the same required facts for `cloud-01`. Reject unknown fixtures. Keep fault controls absent by default. Task 28 adds demo-only faults. Verify native AT-33 across both instances.
 - [x] **Check AT-08–09 and AT-12–14.** Verify 100,000 local decisions with zero evaluation I/O, atomic reads during swaps, cold start, malformed responses, revocation, late completion after close and the 59,999/60,000 ms boundary. A valid 304 renews freshness. A failed fetch does not.
 
 ### Week 4 · First live rollout with manual recovery
 
-- [ ] Add `distribution/RevisionWatcher.java`, `sdk/RevisionStream.java` and `rollout/RolloutCommands.java`. Use the rollout table and single-live constraint created before the audit foreign key in task 09. Implement START, PAUSE, RESUME, ABORT and emergency DISABLE. A pause keeps serving the same users and suspends measurement. Resume begins a fresh measurement interval called an epoch.
-- [ ] Serve GET `/stream` with reauthorization. Check committed heads every 500 ms on each replica. Treat SSE as a hint to refetch. Keep independent polling. Expose status, preview, rollout and audit through `scripts/flags` or documented HTTP calls. Require confirmation and a reason for disable.
+- [x] Add `rollout/RolloutCommands.java`. Use the rollout table and single-live constraint created before the audit foreign key in task 09. Implement START, PAUSE, RESUME, ABORT and emergency DISABLE. A pause keeps serving the same users and suspends measurement. Resume begins a fresh measurement interval called an epoch.
+- [ ] Add `distribution/RevisionWatcher.java` and `sdk/RevisionStream.java`. Serve GET `/stream` with reauthorization. Check committed heads every 500 ms on each replica. Treat SSE as a hint to refetch. Keep independent polling. Expose status, preview, rollout and audit through `scripts/flags` or documented HTTP calls. Require confirmation and a reason for disable.
 - [ ] **Check AT-10–11, AT-15, AT-21–22, AT-33 and finish AT-02, AT-23.** Race 100 identical STARTs. Verify one release and receipt. Skip revisions 3 and 4, apply 5, ignore a late 3. Drop the stream, then all configuration traffic to one client. Verify manual OFF on the connected client and bounded fallback on the isolated client. Recheck terminal states against automatic ticks in week 6.
 
 ### Week 5 · Trustworthy measurements
@@ -141,7 +142,7 @@ docker compose down
 
 ## First two hours
 
-The first 45 minutes were budgeted for project setup. Tasks 01–13 are complete. The following examples document the initial test cycle.
+The first 45 minutes were budgeted for project setup. Tasks 01–16 are complete. The following examples document the initial test cycle.
 
 ### Task 1 · Make the first assignment test pass · 45 min setup + 35 min coding
 
@@ -262,4 +263,4 @@ git add evaluator/src/main/java/dev/delivery/evaluator/Cohort.java evaluator/src
 git commit -m "feat: select stable rollout groups with an exclusive threshold"
 ```
 
-**Next checkpoint:** Task 14 integrates the Java SDK into the report application.
+**Next checkpoint:** Task 17 announces committed revisions over SSE.

@@ -104,4 +104,21 @@ class ControlApiTest extends HttpFixture {
                 "If-Match", "\"rev-0\"", "Idempotency-Key", "target-001").statusCode()).isEqualTo(403);
         assertThat(request("GET", "staging/control", "reader-test", null).statusCode()).isEqualTo(403);
     }
+
+    @Test
+    void rolloutCommandsRequireExactFieldsAndCanonicalIds() throws Exception {
+        String start = """
+                {"op":"START","flagKey":"report-v2","policy":"guard-v1","reason":"try"}
+                """;
+        String pause = """
+                {"op":"PAUSE","flagKey":"report-v2","rolloutId":"9e623368-ce81-4cb5-86c9-783c15400001","reason":"try"}
+                """;
+        for (String bad : List.of(start.replace("policy", "rolloutId"), pause.replace("9e623368", "1"),
+                pause.replace("PAUSE", "DISABLE"), pause.replace("rolloutId", "policy"))) {
+            assertThat(patch(0, "bad-fields", bad).statusCode()).isEqualTo(400);
+        }
+        assertThat(patch(0, "bad-policy", start.replace("guard-v1", "unknown")).body())
+                .contains("INVALID_POLICY");
+        assertThat(patch(0, "no-release", pause).statusCode()).isEqualTo(409);
+    }
 }

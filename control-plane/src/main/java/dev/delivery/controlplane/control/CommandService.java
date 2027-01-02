@@ -1,5 +1,7 @@
 package dev.delivery.controlplane.control;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.delivery.controlplane.rollout.RolloutCommands;
 import dev.delivery.controlplane.security.ScopeGrants;
 import dev.delivery.evaluator.Snapshot;
 import java.util.UUID;
@@ -13,13 +15,13 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class CommandService {
-    public record Receipt(String op, long appliedRevision, long auditId) {}
-    private record Head(UUID id, long revision) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Receipt(String op, long appliedRevision, long auditId, UUID rolloutId) {}
 
     public static class Conflict extends IllegalStateException {
         final Long currentRevision;
 
-        Conflict(String code) {
+        public Conflict(String code) {
             this(code, null);
         }
 
@@ -30,16 +32,17 @@ public class CommandService {
     }
 
     private final JdbcTemplate db;
+    private final RolloutCommands rollouts;
     private final FlagRules rules;
-    private final FlagStore store;
-    private final SnapshotCompiler compiler;
+    private final ConfigurationPublisher publisher;
     private final JsonMapper json;
 
-    CommandService(JdbcTemplate db, FlagRules rules, FlagStore store, SnapshotCompiler compiler, JsonMapper json) {
+    CommandService(JdbcTemplate db, FlagRules rules, RolloutCommands rollouts,
+                   ConfigurationPublisher publisher, JsonMapper json) {
+        this.rollouts = rollouts;
         this.db = db;
         this.rules = rules;
-        this.store = store;
-        this.compiler = compiler;
+        this.publisher = publisher;
         this.json = json;
     }
 
@@ -55,31 +58,24 @@ public class CommandService {
         ObjectNode body = json.valueToTree(command);
         body.put("op", command.op().name());
         String payload = json.writeValueAsString(body);
-        var head = db.queryForObject("""
-                SELECT id, revision FROM environments
-                WHERE tenant_key=? AND project_key=? AND env_key=? FOR UPDATE
-                """, (rs, row) -> new Head(rs.getObject("id", UUID.class), rs.getLong("revision")),
-                scope.tenant(), scope.project(), scope.environment());
+        var head = publisher.lock(scope);
 
         // A response may be lost and retried after other edits have already moved the head.
         var replay = replay(head.id(), identity.actor(), key, expected, payload);
         if (replay != null) return replay;
         if (expected != head.revision()) throw new Conflict("STALE_REVISION", head.revision());
 
-        rules.apply(scope, command);
-        long next = Math.incrementExact(expected);
-        var snapshot = compiler.compile(scope, next, store.load(scope).flags());
-        db.update("INSERT INTO snapshots(env_id, revision, payload, wire_payload) VALUES (?, ?, ?::jsonb, ?)",
-                head.id(), next, snapshot, snapshot);
-        db.update("UPDATE environments SET revision=? WHERE id=?", next, head.id());
-        long auditId = db.queryForObject("""
-                INSERT INTO audit_events(env_id, before_rev, after_rev, actor, operation, flag_key, reason, details)
-                SELECT env_id, ?, ?, ?, ?, flag_key, ?, jsonb_build_object(
-                    'mode', mode, 'owner', owner_key, 'description', description)
-                FROM flags WHERE env_id=? AND flag_key=? RETURNING id
-                """, Long.class, expected, next, identity.actor(), command.op().name(), command.reason(),
-                head.id(), command.flagKey());
-        var receipt = new Receipt(command.op().name(), next, auditId);
+        UUID rolloutId = switch (command) {
+            case Command.FlagEdit edit -> {
+                rules.apply(scope, edit);
+                yield null;
+            }
+            case Command.Start start -> rollouts.start(head.id(), start, identity.actor());
+            case Command.ChangeRollout change -> rollouts.change(head.id(), change);
+            case Command.Disable disable -> rollouts.disable(head.id(), disable.flagKey());
+        };
+        var change = publisher.publish(head, command, identity.actor(), rolloutId);
+        var receipt = new Receipt(command.op().name(), change.revision(), change.auditId(), rolloutId);
         db.update("""
                 INSERT INTO command_receipts(env_id, actor, command_key, expected_rev, command_body, response_body)
                 VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb)

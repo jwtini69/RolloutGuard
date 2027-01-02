@@ -16,6 +16,6 @@ public class PreviewService {
 
     public Decision evaluate(Scope scope, String key, boolean fallback, EvaluationContext context) {
         Snapshot.requireKey(key);
-        return FlagEvaluator.evaluate(store.decode(scope, store.current(scope)), key, fallback, context);
+        return FlagEvaluator.evaluate(store.snapshot(scope), key, fallback, context);
     }
 }

@@ -1,6 +1,7 @@
 package dev.delivery.controlplane.control;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.delivery.controlplane.rollout.RolloutCommands;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
@@ -59,6 +60,11 @@ public class ApiErrors {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     ResponseEntity<Error> media() {
         return error(415, "UNSUPPORTED_MEDIA", "Send application/json.");
+    }
+
+    @ExceptionHandler(RolloutCommands.InvalidPolicy.class)
+    ResponseEntity<Error> policy() {
+        return error(422, "INVALID_POLICY", "Use the guard-v1 rollout policy.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

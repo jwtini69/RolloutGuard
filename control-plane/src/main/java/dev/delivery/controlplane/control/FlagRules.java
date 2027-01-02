@@ -57,7 +57,7 @@ class FlagRules {
         }
     }
 
-    void apply(Scope scope, Command command) {
+    void apply(Scope scope, Command.FlagEdit command) {
         switch (command) {
             case Command.Create c -> create(scope, c.flagKey(), c.owner(), c.description(), c.salt());
             case Command.Target t -> target(scope, t.flagKey(), t.subjects(), t.groups());
@@ -65,7 +65,6 @@ class FlagRules {
                 if (!scope.isStaging()) throw new IllegalArgumentException("Only staging supports direct enable");
                 transition(scope, e.flagKey(), "ON");
             }
-            case Command.Disable d -> transition(scope, d.flagKey(), "OFF");
             case Command.Archive a -> transition(scope, a.flagKey(), "ARCHIVED");
         }
     }
@@ -77,7 +76,6 @@ class FlagRules {
                 WHERE f.env_id=e.id AND e.tenant_key=? AND e.project_key=? AND e.env_key=?
                   AND f.flag_key=? AND CASE ?
                       WHEN 'ON' THEN f.mode IN ('OFF','TARGETED')
-                      WHEN 'OFF' THEN f.mode IN ('ON','TARGETED')
                       WHEN 'ARCHIVED' THEN f.mode='OFF'
                       ELSE false END
                 """, next, scope.tenant(), scope.project(), scope.environment(), key, next);
