@@ -1,0 +1,50 @@
+meta {
+  name: Create disposable flag · PATCH /control
+  type: http
+  seq: 1
+}
+
+patch {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/control
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+  If-Match: "rev-{{revision}}"
+  Idempotency-Key: bruno-CREATE-{{archiveKey}}-{{revision}}
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+body:json {
+  {
+    "op": "CREATE",
+    "flagKey": "{{archiveKey}}",
+    "owner": "reporting-team",
+    "description": "New report generator",
+    "salt": "cohort-1",
+    "reason": "Prepare a separate disposable flag"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    const receipt = res.getBody();
+    bru.setEnvVar("revision", String(receipt.appliedRevision));
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.op: eq CREATE
+}
+
+docs {
+  **Local** `PATCH http://127.0.0.1:8180/v1/projects/research/environments/staging/control`
+
+  Prepare a separate disposable flag. Read control first. A successful command updates the saved revision. Retry an uncertain request with the same headers and body.
+}

@@ -1,0 +1,47 @@
+meta {
+  name: Enable for everyone · PATCH /control
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/control
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+  If-Match: "rev-{{revision}}"
+  Idempotency-Key: bruno-ENABLE-{{flagKey}}-{{revision}}
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+body:json {
+  {
+    "op": "ENABLE",
+    "flagKey": "{{flagKey}}",
+    "reason": "Enable the staging generator for all users"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    const receipt = res.getBody();
+    bru.setEnvVar("revision", String(receipt.appliedRevision));
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.op: eq ENABLE
+}
+
+docs {
+  **Local** `PATCH http://127.0.0.1:8180/v1/projects/research/environments/staging/control`
+
+  Enable the staging generator for all users. Read control first. A successful command updates the saved revision. Retry an uncertain request with the same headers and body.
+}

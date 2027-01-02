@@ -1,0 +1,32 @@
+meta {
+  name: Fetch snapshot · GET /snapshot
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/snapshot
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{process.env.RG_READER_TOKEN}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setEnvVar("snapshotRevision", String(res.getBody().revision));
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.flags: isArray
+}
+
+docs {
+  **Local** `GET http://127.0.0.1:8180/v1/projects/research/environments/staging/snapshot`
+
+  Fetch with the independent SDK reader credential. Saves the snapshot revision for revalidation.
+}

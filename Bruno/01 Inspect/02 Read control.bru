@@ -1,0 +1,35 @@
+meta {
+  name: Read control · GET /control
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/control
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    const data = res.getBody();
+    bru.setEnvVar("revision", String(data.revision));
+    const live = data.activeRollout;
+    bru.setEnvVar("rolloutId", live && live.flagKey === bru.getEnvVar("flagKey") ? live.id : "no-active-rollout");
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.flags: isArray
+}
+
+docs {
+  **Local** `GET http://127.0.0.1:8180/v1/projects/research/environments/staging/control`
+
+  Send before editing. Saves the current revision and matching live rollout ID for this session. After a 412, read again and review the state before retrying.
+}

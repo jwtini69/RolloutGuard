@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 530" width="1080" height="530" role="img" aria-labelledby="title desc"><title id="title">Configuration and local evaluation</title><desc id="desc">An operator writes to the control plane. PostgreSQL stores each revision. Two report applications poll for snapshots and evaluate requests locally.</desc>
+<rect x="0" y="0" width="1080" height="530" rx="20" fill="#0c192c"/>
+<text x="38" y="50" font-size="24" fill="#57e6c3" font-family="DejaVu Sans, sans-serif" font-weight="700">01    Configuration changes</text>
+<rect x="38" y="78" width="245" height="110" rx="12" fill="#142b44"/>
+<text x="58" y="123" font-size="23" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-weight="700">Bruno or curl</text>
+<text x="58" y="157" font-size="18" fill="#b2c6df" font-family="DejaVu Sans, sans-serif" font-weight="400">Operator commands</text>
+<rect x="389" y="78" width="300" height="110" rx="12" fill="#142b44"/>
+<text x="409" y="123" font-size="23" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-weight="700">Control plane</text>
+<text x="409" y="157" font-size="18" fill="#b2c6df" font-family="DejaVu Sans, sans-serif" font-weight="400">Spring Boot  ·  8180</text>
+<rect x="798" y="78" width="244" height="110" rx="12" fill="#142b44"/>
+<text x="818" y="123" font-size="23" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-weight="700">PostgreSQL</text>
+<text x="818" y="157" font-size="18" fill="#b2c6df" font-family="DejaVu Sans, sans-serif" font-weight="400">History  ·  55432</text>
+<path d="M283 132 H389 m-10 -7 l10 7 -10 7" fill="none" stroke="#57e6c3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M689 132 H798 m-10 -7 l10 7 -10 7 M699 125 l-10 7 10 7" fill="none" stroke="#57e6c3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M539 188 V230 H270 V306 m-7 -10 l7 10 7 -10 M539 230 H805 V306 m-7 -10 l7 10 7 -10" fill="none" stroke="#96befd" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="364" y="210" width="350" height="39" rx="19" fill="#203a57"/>
+<text x="395" y="236" font-size="20" fill="#96befd" font-family="DejaVu Sans, sans-serif" font-weight="700">Snapshot on SDK refresh</text>
+<text x="38" y="286" font-size="20" fill="#57e6c3" font-family="DejaVu Sans, sans-serif" font-weight="700">02    Local decisions</text>
+<rect x="38" y="308" width="470" height="186" rx="12" fill="#142b44"/>
+<text x="60" y="347" font-size="22" fill="#fff" font-family="DejaVu Sans, sans-serif" font-weight="700">Report instance A</text>
+<text x="418" y="347" font-size="20" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">8181</text>
+<text x="60" y="380" font-size="18" fill="#b2c6df" font-family="DejaVu Sans, sans-serif" font-weight="400">SDK cache  →  evaluator  →  generator</text>
+<rect x="60" y="406" width="204" height="60" rx="12" fill="#223e5d"/>
+<rect x="277" y="406" width="210" height="60" rx="12" fill="#124644"/>
+<text x="74" y="443" font-size="19" fill="#e3ecfc" font-family="DejaVu Sans Mono, monospace" font-weight="600">user-001 → v1</text>
+<text x="293" y="443" font-size="19" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">user-002 → v2</text>
+<rect x="572" y="308" width="470" height="186" rx="12" fill="#142b44"/>
+<text x="594" y="347" font-size="22" fill="#fff" font-family="DejaVu Sans, sans-serif" font-weight="700">Report instance B</text>
+<text x="952" y="347" font-size="20" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">8182</text>
+<text x="594" y="380" font-size="18" fill="#b2c6df" font-family="DejaVu Sans, sans-serif" font-weight="400">SDK cache  →  evaluator  →  generator</text>
+<rect x="594" y="406" width="204" height="60" rx="12" fill="#223e5d"/>
+<rect x="811" y="406" width="210" height="60" rx="12" fill="#124644"/>
+<text x="608" y="443" font-size="19" fill="#e3ecfc" font-family="DejaVu Sans Mono, monospace" font-weight="600">user-001 → v1</text>
+<text x="827" y="443" font-size="19" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">user-002 → v2</text>
+</svg>

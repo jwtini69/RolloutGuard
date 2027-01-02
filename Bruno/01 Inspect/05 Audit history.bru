@@ -1,0 +1,33 @@
+meta {
+  name: Audit history · GET /audit
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/audit?limit=25
+  body: none
+  auth: bearer
+}
+
+params:query {
+  limit: 25
+  ~flagKey: {{flagKey}}
+  ~rolloutId: {{rolloutId}}
+  ~cursor:
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.events: isArray
+}
+
+docs {
+  **Local** `GET http://127.0.0.1:8180/v1/projects/research/environments/staging/audit?limit=25`
+
+  Enable optional filters in Params. Paste nextCursor into cursor for the next page and keep the same filters.
+}

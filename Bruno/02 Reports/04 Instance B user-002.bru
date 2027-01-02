@@ -1,0 +1,34 @@
+meta {
+  name: Instance B user-002 · POST /demo/reports
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{reportsB}}/demo/reports
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "subject": "user-002",
+    "fixtureId": "cloud-01"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.report.services: eq 3
+  res.body.report.monthlyCostCents: eq 12500
+}
+
+docs {
+  **Local** `POST http://127.0.0.1:8182/demo/reports`
+
+  Compare generator, reason and revision across instances. Both generators preserve the same report facts. Allow up to 16 seconds for normal SDK polling.
+}

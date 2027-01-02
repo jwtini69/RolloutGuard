@@ -1,0 +1,39 @@
+meta {
+  name: Preview user-001 · POST /preview
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/preview
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+body:json {
+  {
+    "flagKey": "{{flagKey}}",
+    "targetingKey": "user-001",
+    "groups": [],
+    "defaultValue": false
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.value: isBoolean
+}
+
+docs {
+  **Local** `POST http://127.0.0.1:8180/v1/projects/research/environments/staging/preview`
+
+  Read-only evaluation. During the initial staging rollout, user-001 gets v1 and user-002 gets v2.
+}

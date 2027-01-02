@@ -1,0 +1,48 @@
+meta {
+  name: Disable flag · PATCH /control
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/control
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+  If-Match: "rev-{{revision}}"
+  Idempotency-Key: bruno-DISABLE-{{flagKey}}-{{revision}}
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+body:json {
+  {
+    "op": "DISABLE",
+    "flagKey": "{{flagKey}}",
+    "reason": "Clear direct targeting or enablement and return to OFF"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    const receipt = res.getBody();
+    bru.setEnvVar("revision", String(receipt.appliedRevision));
+    bru.setEnvVar("rolloutId", "no-active-rollout");
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.op: eq DISABLE
+}
+
+docs {
+  **Local** `PATCH http://127.0.0.1:8180/v1/projects/research/environments/staging/control`
+
+  Clear direct targeting or enablement and return to OFF. Read control first. A successful command updates the saved revision. Retry an uncertain request with the same headers and body.
+}

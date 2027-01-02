@@ -35,3 +35,4 @@ build/
 # Local configuration
 .env
 .secrets/
+Bruno/.env.*

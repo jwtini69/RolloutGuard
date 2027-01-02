@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 726" width="1080" height="726" role="img" aria-labelledby="title desc"><title id="title">RolloutGuard repository tree</title><desc id="desc">Five Maven modules, Bruno requests, contracts, scripts, documentation, CI and root configuration.</desc>
+<rect x="0" y="0" width="1080" height="726" rx="20" fill="#0c192c"/>
+<text x="42" y="53" font-size="27" fill="#ffffff" font-family="DejaVu Sans Mono, monospace" font-weight="700">RolloutGuard/</text>
+<text x="476" y="52" font-size="21" fill="#b2c6df" font-family="DejaVu Sans, sans-serif" font-weight="400">Repository guide</text>
+<path d="M54 77 V672" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54 96 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#57e6c3" d="M94 86 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="103" font-size="21" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">control-plane/</text>
+<text x="476" y="103" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Flag commands, publication, audit and migrations</text>
+<path d="M54 144 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#57e6c3" d="M94 134 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="151" font-size="21" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">demo-reports/</text>
+<text x="476" y="151" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Spring MVC demo with two report generators</text>
+<path d="M54 192 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#57e6c3" d="M94 182 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="199" font-size="21" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">sdk-java/</text>
+<text x="476" y="199" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Background polling and in-memory decisions</text>
+<path d="M54 240 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#57e6c3" d="M94 230 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="247" font-size="21" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">snapshot-wire/</text>
+<text x="476" y="247" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Shared JSON decoding and validation</text>
+<path d="M54 288 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#57e6c3" d="M94 278 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="295" font-size="21" fill="#57e6c3" font-family="DejaVu Sans Mono, monospace" font-weight="600">evaluator/</text>
+<text x="476" y="295" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Plain Java rules and deterministic buckets</text>
+<path d="M54 336 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#96befd" d="M94 326 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="343" font-size="21" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">Bruno/</text>
+<text x="476" y="343" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Requests, assertions and local environment</text>
+<path d="M54 384 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#96befd" d="M94 374 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="391" font-size="21" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">contracts/</text>
+<text x="476" y="391" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">OpenAPI, snapshot schema and staging fixture</text>
+<path d="M54 432 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#96befd" d="M94 422 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="439" font-size="21" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">scripts/</text>
+<text x="476" y="439" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Local startup, credentials and parity checks</text>
+<path d="M54 480 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#96befd" d="M94 470 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="487" font-size="21" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">docs/</text>
+<text x="476" y="487" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Diagrams, curl walkthrough and task checklist</text>
+<path d="M54 528 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#96befd" d="M94 518 h11 l4 4 h14 v17 h-29 Z"/>
+<text x="144" y="535" font-size="21" fill="#96befd" font-family="DejaVu Sans Mono, monospace" font-weight="600">.github/workflows/</text>
+<text x="476" y="535" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Java 21 verification on pushes and pull requests</text>
+<path d="M54 576 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="98" y="565" width="19" height="23" rx="3" fill="#ffd08a"/>
+<path d="M102 573 h11 m-11 6 h8" fill="none" stroke="#56472f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="144" y="583" font-size="21" fill="#ffd08a" font-family="DejaVu Sans Mono, monospace" font-weight="600">pom.xml</text>
+<text x="476" y="583" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Maven modules and shared build settings</text>
+<path d="M54 624 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="98" y="613" width="19" height="23" rx="3" fill="#ffd08a"/>
+<path d="M102 621 h11 m-11 6 h8" fill="none" stroke="#56472f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="144" y="631" font-size="21" fill="#ffd08a" font-family="DejaVu Sans Mono, monospace" font-weight="600">compose.yaml</text>
+<text x="476" y="631" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">PostgreSQL and optional report containers</text>
+<path d="M54 672 h31" fill="none" stroke="#3d5c79" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="98" y="661" width="19" height="23" rx="3" fill="#ffd08a"/>
+<path d="M102 669 h11 m-11 6 h8" fill="none" stroke="#56472f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="144" y="679" font-size="21" fill="#ffd08a" font-family="DejaVu Sans Mono, monospace" font-weight="600">mvnw  ·  mvnw.cmd</text>
+<text x="476" y="679" font-size="19" fill="#d7e4f4" font-family="DejaVu Sans, sans-serif" font-weight="400">Maven Wrapper for Unix and Windows</text>
+</svg>

@@ -1,0 +1,48 @@
+meta {
+  name: Pause · PATCH /control
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/control
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+  If-Match: "rev-{{revision}}"
+  Idempotency-Key: bruno-PAUSE-{{flagKey}}-{{revision}}
+}
+
+auth:bearer {
+  token: {{process.env.RG_OPERATOR_TOKEN}}
+}
+
+body:json {
+  {
+    "op": "PAUSE",
+    "flagKey": "{{flagKey}}",
+    "rolloutId": "{{rolloutId}}",
+    "reason": "Keep exposure fixed while investigating"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    const receipt = res.getBody();
+    bru.setEnvVar("revision", String(receipt.appliedRevision));
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.op: eq PAUSE
+}
+
+docs {
+  **Local** `PATCH http://127.0.0.1:8180/v1/projects/research/environments/staging/control`
+
+  Keep exposure fixed while investigating. Read control first. A successful command updates the saved revision. Retry an uncertain request with the same headers and body.
+}

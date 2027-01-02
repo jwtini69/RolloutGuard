@@ -1,0 +1,35 @@
+meta {
+  name: Revalidate snapshot · GET /snapshot
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{controlPlane}}/v1/projects/{{project}}/environments/{{environment}}/snapshot
+  body: none
+  auth: bearer
+}
+
+headers {
+  If-None-Match: "cfg-{{snapshotRevision}}"
+}
+
+auth:bearer {
+  token: {{process.env.RG_READER_TOKEN}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setEnvVar("snapshotRevision", String(res.getBody().revision));
+  }
+}
+
+assert {
+  res.status: in [200,304]
+}
+
+docs {
+  **Local** `GET http://127.0.0.1:8180/v1/projects/research/environments/staging/snapshot`
+
+  Run Fetch snapshot first. Unchanged configuration returns 304 with an empty body. A new revision returns 200 and replaces the saved revision.
+}

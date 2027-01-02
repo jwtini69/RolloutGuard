@@ -1,0 +1,24 @@
+meta {
+  name: Health · GET /actuator/health
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{controlPlane}}/actuator/health
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  controlPlane: 127.0.0.1:8180
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq UP
+}
+
+docs {
+  **Local** `GET http://127.0.0.1:8180/actuator/health`
+}

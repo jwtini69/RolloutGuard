@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run from Fish or Bash. State stays in the same Compose volume and .secrets files.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+
+require_jar() {
+  if [[ ! -f "$1" ]]; then
+    echo "Missing $1. Run ./mvnw -B verify first." >&2
+    exit 1
+  fi
+}
+
+case "${1:-control}" in
+  control)
+    jar=control-plane/target/control-plane-0.1.0-SNAPSHOT.jar
+    require_jar "$jar"
+    mkdir -p .secrets
+    for file in .secrets/postgres-password .secrets/runtime-password; do
+      if [[ ! -e "$file" ]]; then
+        openssl rand -hex 24 > "$file"
+      fi
+    done
+    export POSTGRES_PASSWORD="$(<.secrets/postgres-password)"
+    export ROLLOUTGUARD_APP_PASSWORD="$(<.secrets/runtime-password)"
+    export DELIVERY_CREDENTIALS="$PWD/.secrets/local-http.json"
+    if [[ ! -e "$DELIVERY_CREDENTIALS" ]]; then
+      operator=$(openssl rand -hex 24)
+      reader=$(openssl rand -hex 24)
+      cat > "$DELIVERY_CREDENTIALS" <<JSON
+{
+  "$operator": {"actor":"operator","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"DEVELOPER"}]},
+  "$reader": {"actor":"sdk","tenant":"acme","grants":[{"project":"research","environment":"staging","role":"SDK_READER"}]}
+}
+JSON
+    fi
+    docker compose up -d --wait postgres
+    ./scripts/provision-runtime
+    exec java -jar "$jar" --delivery.bootstrap=true
+    ;;
+  reports)
+    jar=demo-reports/target/demo-reports-0.1.0-SNAPSHOT.jar
+    require_jar "$jar"
+    [[ -f .secrets/local-http.json ]] || { echo "Start ./scripts/run-local first." >&2; exit 1; }
+    DELIVERY_READER_TOKEN=$(python3 -c 'import json
+with open(".secrets/local-http.json") as f:
+    print(next(k for k,v in json.load(f).items() if v["actor"] == "sdk"))')
+    export DELIVERY_READER_TOKEN
+    exec java -jar "$jar" --spring.profiles.active=demo --server.port="${2:-8181}"
+    ;;
+  stop)
+    export POSTGRES_PASSWORD="$(<.secrets/postgres-password)"
+    docker compose --profile reports stop
+    ;;
+  *)
+    echo "Usage: ./scripts/run-local [control|reports [port]|stop]" >&2
+    exit 2
+    ;;
+esac
